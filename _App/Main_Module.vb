@@ -5,15 +5,18 @@ Friend Module Main_Module
     Public Property ErrorCount As Integer = 0
 
     Public Function Main(args As String()) As Integer
+        Const app = "XMftMirror.exe"
+        Const vss = "VSS"
+
         If args Is Nothing OrElse args.Length <> 3 Then
-            Console.Error.WriteLine("Usage:   XMftMirror.exe <src>      <dst>      [VSS]")
-            Console.Error.WriteLine("Example: XMftMirror.exe C:\__Daten M:\__Daten VSS")
+            Console.Error.WriteLine($"Usage:   {app} <src>      <dst>      [{vss}]")
+            Console.Error.WriteLine($"Example: {app} C:\__Daten M:\__Daten {vss}")
             Return 1
         End If
 
         Dim useVss As Boolean
         If Not TryParseVssFlag(args(2), useVss) Then
-            Console.Error.WriteLine($"Invalid value for [VSS]: '{args(2)}' (valid: VSS)")
+            Console.Error.WriteLine($"Invalid value for [{vss}]: '{args(2)}' (valid: {vss})")
             Return 1
         End If
 
@@ -27,6 +30,8 @@ Friend Module Main_Module
             Console.Error.WriteLine("<src> and <dst> must be local drives (e.g. C:\__Daten).")
             Return 1
         End If
+
+        Console.WriteLine($"{app} ""{srcFull}"" ""{dstFull}"" {If(useVss, vss, "")}")
 
         If useVss Then
             MftMirrorVss(srcFull, dstFull)
