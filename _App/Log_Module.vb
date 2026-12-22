@@ -1,7 +1,7 @@
 ﻿Friend Module Log_Module
 
     Public Function WriteAction(
-                                action As ETreeDeltaAction,
+                                action As MftDecode.ETreeDeltaAction,
                                 relativePath As String,
                                 utcTime As Date?,
                                 size As Long?,
@@ -43,7 +43,7 @@
     End Function
 
     Public Sub WriteError(
-                          action As ETreeDeltaAction,
+                          action As MftDecode.ETreeDeltaAction,
                           relativePath As String,
                           ex As Exception
                           )

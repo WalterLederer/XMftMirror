@@ -98,7 +98,7 @@ Friend Module Main_Module
         Dim srcSub = GetSub(sSrc)
         Dim dstSub = GetSub(sDst)
 
-        Using snap = VssSnapshotScope_.Create(cSrcDrive)
+        Using snap = VolumeShadowCopyService.VssSnapshotScope_.Create(cSrcDrive)
             MftProcess(sSrc:=snap.DeviceObject, sDst:=sDst, srcSub:=srcSub, dstSub:=dstSub, snapshotSrcRoot:=snap.GetSnapshotPath(srcSub))
         End Using
     End Sub
@@ -113,8 +113,8 @@ Friend Module Main_Module
 
         Const parallelMftRead As Boolean = True
         Dim dstDrive As String = sDst.Substring(0, 1)
-        Dim srcItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_) = Nothing
-        Dim dstItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_) = Nothing
+        Dim srcItems As Dictionary(Of ULong, MftDecode.LinearMftParser_Module.MftItem_) = Nothing
+        Dim dstItems As Dictionary(Of ULong, MftDecode.LinearMftParser_Module.MftItem_) = Nothing
         Dim swSrc As New Stopwatch
         Dim swDst As New Stopwatch
 
@@ -122,14 +122,14 @@ Friend Module Main_Module
         If parallelMftRead Then
             Dim srcTask = Task.Run(Function()
                                        swSrc.Start()
-                                       Dim items = LinearMftParser_Module.ReadMft(sSrc)
+                                       Dim items = MftDecode.LinearMftParser_Module.ReadMft(sSrc)
                                        swSrc.Stop()
                                        Return (items)
                                    End Function)
 
             Dim dstTask = Task.Run(Function()
                                        swDst.Start()
-                                       Dim items = LinearMftParser_Module.ReadMft(dstDrive)
+                                       Dim items = MftDecode.LinearMftParser_Module.ReadMft(dstDrive)
                                        swDst.Stop()
                                        Return (items)
                                    End Function)
@@ -140,19 +140,19 @@ Friend Module Main_Module
             dstItems = dstTask.Result
         Else
             swSrc.Start()
-            srcItems = LinearMftParser_Module.ReadMft(sSrc)                                        ' NICHT snapshotSrcRoot, sondern das Laufwerk des Snapshots (\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyX\...)
+            srcItems = MftDecode.LinearMftParser_Module.ReadMft(sSrc)                              ' NICHT snapshotSrcRoot, sondern das Laufwerk des Snapshots (\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyX\...)
             swSrc.Stop()
 
             swDst.Start()
-            dstItems = LinearMftParser_Module.ReadMft(sDst.Substring(0, 1))
+            dstItems = MftDecode.LinearMftParser_Module.ReadMft(sDst.Substring(0, 1))
             swDst.Stop()
         End If
         swSrcAndDst.Stop()
 
         With True
-            Dim labelReadSrc As String = $"{NameOf(LinearMftParser_Module.ReadMft)} Src:"
-            Dim labelReadDst As String = $"{NameOf(LinearMftParser_Module.ReadMft)} Dst:"
-            Dim labelReadAll As String = $"{NameOf(LinearMftParser_Module.ReadMft)} S+D:"
+            Dim labelReadSrc As String = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} Src:"
+            Dim labelReadDst As String = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} Dst:"
+            Dim labelReadAll As String = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} S+D:"
             WriteInfo($"{labelReadSrc.PadLeft(tab1)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItems.Count,10:N0} entries) ""{NormalizeDriveOrPath(sSrc)}""")
             WriteInfo($"{labelReadDst.PadLeft(tab1)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItems.Count,10:N0} entries) ""{NormalizeDriveOrPath(dstDrive)}""")
             WriteInfo($"{labelReadAll.PadLeft(tab1)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
@@ -160,10 +160,10 @@ Friend Module Main_Module
 
         Dim swCompare = Stopwatch.StartNew()
         Dim unchangedBySrcRecord As Dictionary(Of ULong, String) = Nothing
-        Dim deltas = MftTreeDiff_Module.CompareSubtrees(srcItems, dstItems, srcSub:=srcSub, dstSub:=dstSub, copyReparsePoints:=_copyReparsePoints, unchangedBySrcRecord:=unchangedBySrcRecord)
+        Dim deltas = MftDecode.MftTreeDiff_Module.CompareSubtrees(srcItems, dstItems, srcSub:=srcSub, dstSub:=dstSub, copyReparsePoints:=_copyReparsePoints, unchangedBySrcRecord:=unchangedBySrcRecord)
         swCompare.Stop()
         With True
-            Dim labelCompare As String = $"{NameOf(MftTreeDiff_Module.CompareSubtrees)}:"
+            Dim labelCompare As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
             WriteInfo($"{labelCompare.PadLeft(tab1)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({deltas.Count,10:N0} deltas)")
         End With
 

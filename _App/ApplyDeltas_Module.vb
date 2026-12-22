@@ -1,21 +1,20 @@
 ﻿Imports System.IO
-Imports System.Security.Cryptography
 
 Friend Module ApplyDeltas_Module
 
     Public Sub ApplyDeltas(
                            srcRoot As String,
                            dstRoot As String,
-                           deltas As List(Of TreeDeltaItem_),
+                           deltas As List(Of MftDecode.TreeDeltaItem_),
                            unchangedBySrcRecord As Dictionary(Of ULong, String)
                            )
         Directory.CreateDirectory(dstRoot)
 
-        ApplyFileDelete(dstRoot, deltas)
-        ApplyDirectoryDelete(dstRoot, deltas)
-        ApplyDirectoryCreate(srcRoot, dstRoot, deltas)
-        ApplyFileCopy(srcRoot, dstRoot, deltas, unchangedBySrcRecord)
-        ApplyReparsePointCopy(srcRoot, dstRoot, deltas)
+        ApplyActions.ApplyFileDelete(dstRoot, deltas)
+        ApplyActions.ApplyDirectoryDelete(dstRoot, deltas)
+        ApplyActions.ApplyDirectoryCreate(srcRoot, dstRoot, deltas)
+        ApplyActions.ApplyFileCopy(srcRoot, dstRoot, deltas, unchangedBySrcRecord)
+        ApplyActions.ApplyReparsePointCopy(srcRoot, dstRoot, deltas)
     End Sub
 
     Public Function EnsureExtendedPath(path As String) As String
