@@ -3,6 +3,7 @@
 Friend Module Main_Module
 
     Public Property ErrorCount As Integer = 0
+    Private Const tab1 = 20
 
     Public Function Main(args As String()) As Integer
         Const app = "XMftMirror.exe"
@@ -31,7 +32,7 @@ Friend Module Main_Module
             Return 1
         End If
 
-        Console.WriteLine($"{app} ""{srcFull}"" ""{dstFull}"" {If(useVss, vss, "")}")
+        WriteInfo($"{app.PadLeft(tab1)} ""{srcFull}"" ""{dstFull}"" {If(useVss, vss, "")}")
 
         If useVss Then
             MftMirrorVss(srcFull, dstFull)
@@ -128,20 +129,28 @@ Friend Module Main_Module
         End If
         swSrcAndDst.Stop()
 
+        With True
+            Dim labelReadSrc As String = $"{NameOf(LinearMftParser_Module.ReadMft)} Src:"
+            Dim labelReadDst As String = $"{NameOf(LinearMftParser_Module.ReadMft)} Dst:"
+            Dim labelReadAll As String = $"{NameOf(LinearMftParser_Module.ReadMft)} S+D:"
+            WriteInfo($"{labelReadSrc.PadLeft(tab1)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItems.Count,10:N0} entries) ""{sSrc}""")
+            WriteInfo($"{labelReadDst.PadLeft(tab1)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItems.Count,10:N0} entries) ""{dstDrive}""")
+            WriteInfo($"{labelReadAll.PadLeft(tab1)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
+        End With
+
         Dim swCompare = Stopwatch.StartNew()
         Dim unchangedBySrcRecord As Dictionary(Of ULong, String) = Nothing
         Dim deltas = MftTreeDiff_Module.CompareSubtrees(srcItems, dstItems, srcSub:=srcSub, dstSub:=dstSub, copyReparsePoints:=True, unchangedBySrcRecord:=unchangedBySrcRecord)
         swCompare.Stop()
+        With True
+            Dim labelCompare As String = $"{NameOf(MftTreeDiff_Module.CompareSubtrees)}:"
+            WriteInfo($"{labelCompare.PadLeft(tab1)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({deltas.Count,10:N0} deltas)")
+        End With
 
         Dim swApply = Stopwatch.StartNew()
         ApplyDeltas(srcRoot:=snapshotSrcRoot, dstRoot:=sDst, deltas:=deltas, unchangedBySrcRecord:=unchangedBySrcRecord)
         swApply.Stop()
-
-        Console.WriteLine($"Src ({sSrc}): {swSrc.ElapsedMilliseconds} ms ({srcItems.Count} entries)")
-        Console.WriteLine($"Dst ({dstDrive}): {swDst.ElapsedMilliseconds} ms ({dstItems.Count} entries)")
-        Console.WriteLine($"Src+Dst: {swSrcAndDst.ElapsedMilliseconds} ms")
-        Console.WriteLine($"Compare: {swCompare.ElapsedMilliseconds} ms, deltas: {deltas.Count}")
-        Console.WriteLine($"Apply: {swApply.ElapsedMilliseconds} ms, deltas: {deltas.Count}")
+        Console.WriteLine($"{NameOf(ApplyDeltas)}: {swApply.Elapsed}, deltas: {deltas.Count}")
     End Sub
 
 End Module

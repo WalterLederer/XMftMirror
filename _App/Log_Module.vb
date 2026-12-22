@@ -19,7 +19,13 @@
             line &= $" | dst({dstTsText} | {FormatFileSize(dstSizeText)})"
         End If
 
-        Console.WriteLine(line)
+        Dim prevColor As ConsoleColor = Console.ForegroundColor
+        Try
+            Console.ForegroundColor = ConsoleColor.White
+            Console.WriteLine($"{GetTimestamp()} {line}")
+        Finally
+            Console.ForegroundColor = prevColor
+        End Try
     End Sub
 
     Public Sub WriteError(
@@ -30,7 +36,18 @@
         Dim prevColor As ConsoleColor = Console.ForegroundColor
         Try
             Console.ForegroundColor = ConsoleColor.Red
-            Console.WriteLine($"[{action}] ""{relativePath}"" -> ERROR: {ex.Message}")
+            Console.WriteLine($"{GetTimestamp()} [{action}] ""{relativePath}"" -> ERROR: {ex.Message}")
+        Finally
+            Console.ForegroundColor = prevColor
+        End Try
+        ErrorCount += 1
+    End Sub
+
+    Public Sub WriteInfo(line As String)
+        Dim prevColor As ConsoleColor = Console.ForegroundColor
+        Try
+            Console.ForegroundColor = ConsoleColor.Gray
+            Console.WriteLine($"{GetTimestamp()} {line}")
         Finally
             Console.ForegroundColor = prevColor
         End Try
@@ -57,6 +74,10 @@
         End While
 
         Return $"{value:0.0} {units(unitIndex)}"
+    End Function
+
+    Private Function GetTimestamp() As String
+        Return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
     End Function
 
 End Module
