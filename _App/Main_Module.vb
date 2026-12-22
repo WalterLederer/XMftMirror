@@ -25,9 +25,9 @@ Friend Module Main_Module
         Dim useVss As Boolean
 
         Dim i = 0
-        Dim srcFull As String = Path.GetFullPath(args(i)).TrimEnd("\"c)
+        Dim srcFull As String = NormalizeDriveOrPath(args(i))
         i += 1
-        Dim dstFull As String = Path.GetFullPath(args(i)).TrimEnd("\"c)
+        Dim dstFull As String = NormalizeDriveOrPath(args(i))
         i += 1
         While i < args.Length
             If Not useVss Then useVss = args(i) = _vss
@@ -59,19 +59,44 @@ Friend Module Main_Module
         End If
     End Function
 
+    Private Function NormalizeDriveOrPath(raw As String) As String
+        Dim trimmed As String = raw.Trim()
+        If trimmed.Length = 2 AndAlso Char.IsLetter(trimmed(0)) AndAlso trimmed(1) = ":"c Then
+            Return Char.ToUpperInvariant(trimmed(0)) & ":\"
+        End If
+
+        Dim full As String = Path.GetFullPath(trimmed)
+        Dim root As String = Path.GetPathRoot(full)
+        ' Laufwerkswurzel ("D:\") nicht zu "D:" abschneiden
+        If String.Equals(full, root, StringComparison.OrdinalIgnoreCase) Then
+            Return root
+        End If
+
+        Return full.TrimEnd("\"c)
+    End Function
+
     Private Sub MftMirror(sSrc As String, sDst As String)
-        Dim srcSub = sSrc.Substring(sSrc.IndexOf("\"c) + 1)
-        Dim dstSub = sDst.Substring(sDst.IndexOf("\"c) + 1)
+        Dim srcSub = GetSub(sSrc)
+        Dim dstSub = GetSub(sDst)
 
         MftProcess(sSrc:=sSrc.Substring(0, 1), sDst:=sDst, srcSub:=srcSub, dstSub:=dstSub, snapshotSrcRoot:=sSrc)
     End Sub
+
+    Private Function GetSub(s As String) As String
+        Dim sRoot As String = Path.GetPathRoot(s)
+        Dim sSub = If(
+                      s.Length <= sRoot.Length,
+                      String.Empty,
+                      s.Substring(sRoot.Length).Trim("\"c))
+        Return sSub
+    End Function
 
     Private Sub MftMirrorVss(sSrc As String, sDst As String)
         Dim cSrcDrive = CChar(sSrc.Substring(0, 1))
         ' Dim cDstDrive = CChar(sDst.Substring(0, 1))
 
-        Dim srcSub = sSrc.Substring(sSrc.IndexOf("\"c) + 1)
-        Dim dstSub = sDst.Substring(sDst.IndexOf("\"c) + 1)
+        Dim srcSub = GetSub(sSrc)
+        Dim dstSub = GetSub(sDst)
 
         Using snap = VssSnapshotScope_.Create(cSrcDrive)
             MftProcess(sSrc:=snap.DeviceObject, sDst:=sDst, srcSub:=srcSub, dstSub:=dstSub, snapshotSrcRoot:=snap.GetSnapshotPath(srcSub))
@@ -128,8 +153,8 @@ Friend Module Main_Module
             Dim labelReadSrc As String = $"{NameOf(LinearMftParser_Module.ReadMft)} Src:"
             Dim labelReadDst As String = $"{NameOf(LinearMftParser_Module.ReadMft)} Dst:"
             Dim labelReadAll As String = $"{NameOf(LinearMftParser_Module.ReadMft)} S+D:"
-            WriteInfo($"{labelReadSrc.PadLeft(tab1)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItems.Count,10:N0} entries) ""{sSrc}""")
-            WriteInfo($"{labelReadDst.PadLeft(tab1)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItems.Count,10:N0} entries) ""{dstDrive}""")
+            WriteInfo($"{labelReadSrc.PadLeft(tab1)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItems.Count,10:N0} entries) ""{NormalizeDriveOrPath(sSrc)}""")
+            WriteInfo($"{labelReadDst.PadLeft(tab1)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItems.Count,10:N0} entries) ""{NormalizeDriveOrPath(dstDrive)}""")
             WriteInfo($"{labelReadAll.PadLeft(tab1)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
         End With
 
