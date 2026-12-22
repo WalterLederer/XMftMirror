@@ -162,3 +162,79 @@ End Module
 ' • Sicherer Fallback: Falls die vorgemerkte Zieldatei aus irgendeinem Grund inzwischen fehlt, filtert File.Exists(existingFull) sie vorab aus und der Schleifenkörper fällt sauber auf CopyAndVerify zurück.
 
 #End Region
+#Region "git UTF-16 vs UTF-8"
+
+
+' PS C : \__Daten\Dev\VB\XMftMirror> git checkout -b tmp-origin-renorm origin/master
+' branch 'tmp-origin-renorm' set up to track 'origin/master'.
+' Switched to a New branch 'tmp-origin-renorm'
+' PS C : \__Daten\Dev\VB\XMftMirror> @(
+' >>     "*.vb text working-tree-encoding=UTF-16LE-BOM diff=text eol=crlf"
+' >>     "*.Designer.vb text -working-tree-encoding diff=text eol=crlf"
+' >> ) | Set-Content -Path .gitattributes -Encoding Ascii
+' PS C : \__Daten\Dev\VB\XMftMirror>
+' PS C : \__Daten\Dev\VB\XMftMirror> git add .gitattributes
+' PS C : \__Daten\Dev\VB\XMftMirror> git add --renormalize .
+' PS C : \__Daten\Dev\VB\XMftMirror> git commit -m "Renormalize origin/master .vb files"
+' [tmp-origin-renorm 0464945] Renormalize origin/master .vb files
+' 11 files changed, 2 insertions(+), 63 deletions(-)
+' PS C : \__Daten\Dev\VB\XMftMirror>
+' PS C : \__Daten\Dev\VB\XMftMirror> git checkout master
+' Switched to branch 'master'
+' Your branch And 'origin/master' have diverged,
+' And have 4 And 1 different commits each, respectively.
+'  (use "git pull" if you want to integrate the remote branch with yours)
+' PS C : \__Daten\Dev\VB\XMftMirror> git merge tmp-origin-renorm
+' warning: Cannot merge binary files: _App/ ApplyDeltas_Module.vb(HEAD vs. tmp-origin-renorm)
+' Auto-merging _App/ApplyDeltas_Module.vb
+' CONFLICT(content): Merge conflict In _App/ApplyDeltas_Module.vb
+' Auto-merging _App/Create_Module.vb
+' CONFLICT(add / add): Merge conflict In _App/Create_Module.vb
+' warning: Cannot merge binary files: _App/ Delete_Module.vb(HEAD vs. tmp-origin-renorm)
+' Auto-merging _App/Delete_Module.vb
+' CONFLICT(content): Merge conflict In _App/Delete_Module.vb
+' warning: Cannot merge binary files: _App/ FileCopy_Module.vb(HEAD vs. tmp-origin-renorm)
+' Auto-merging _App/FileCopy_Module.vb
+' CONFLICT(content): Merge conflict In _App/FileCopy_Module.vb
+' warning: Cannot merge binary files: _App/ Main_Module.vb(HEAD vs. tmp-origin-renorm)
+' Auto-merging _App/Main_Module.vb
+' CONFLICT(content): Merge conflict In _App/Main_Module.vb
+' warning: Cannot merge binary files: _App/ MftTreeDiff_Module.vb(HEAD vs. tmp-origin-renorm)
+' Auto-merging _App/MftTreeDiff_Module.vb
+' CONFLICT(content): Merge conflict In _App/MftTreeDiff_Module.vb
+' warning: Cannot merge binary files: _App/ ReparsePointCopier_Module.vb(HEAD vs. tmp-origin-renorm)
+' Auto-merging _App/ReparsePointCopier_Module.vb
+' CONFLICT(content): Merge conflict In _App/ReparsePointCopier_Module.vb
+' Automatic merge failed; fix conflicts And Then commit the result.
+' PS C : \__Daten\Dev\VB\XMftMirror>
+' PS C : \__Daten\Dev\VB\XMftMirror> git merge --abort
+' PS C : \__Daten\Dev\VB\XMftMirror> git diff --stat master tmp-origin-renorm
+' _App/ ApplyDeltas_Module.vb        |  5 ++-
+' _App/ Create_Module.vb             |  3 +-
+' _App/ Delete_Module.vb             |  3 +-
+' _App/ FileCopy_Module.vb           | 67 +++++++--------------------------------
+' _App/ Main_Module.vb               | 15 +++------
+' _App/ MftTreeDiff_Module.vb        | 27 +++-------------
+' _App/ ReparsePointCopier_Module.vb |  3 +-
+' 7 files changed, 25 insertions(+), 98 deletions(-)
+' PS C : \__Daten\Dev\VB\XMftMirror>
+' PS C : \__Daten\Dev\VB\XMftMirror> git merge -s ours tmp-origin-renorm -m "Merge tmp-origin-renorm (keep master UTF-8 state)"
+' Merge made by the 'ours' strategy.
+' PS C : \__Daten\Dev\VB\XMftMirror> git merge -s ours origin/master -m "Merge origin/master with UTF-16LE-BOM text attribute"
+' Already up To Date.
+' PS C : \__Daten\Dev\VB\XMftMirror> git branch -D tmp-origin-renorm
+' Deleted branch tmp-origin-renorm (was 0464945).
+' PS C : \__Daten\Dev\VB\XMftMirror> git push origin master
+' Enumerating objects :  70, done.
+' Counting objects :  100% (67/67), done.
+' Delta compression Using up To 16 threads
+' Compressing objects :  100% (45/45), done.
+' Writing objects :  100% (45/45), 24.56 KiB | 2.73 MiB/s, done.
+' Total 45(delta 27), reused 0 (delta 0), pack-reused 0 (from 0)
+' remote: Resolving deltas :  100% (27/27), completed with 8 local objects.
+' To https://github.com/WalterLederer/XMftMirror.git
+'   5ce0020..9dc8a59  master -> master
+' PS C : \__Daten\Dev\VB\XMftMirror>
+
+
+#End Region
