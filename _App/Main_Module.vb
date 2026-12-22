@@ -3,26 +3,37 @@
 Friend Module Main_Module
 
     Public Property ErrorCount As Integer = 0
+    Public Property UseDryRun As Boolean
+
     Private Const tab1 = 20
 
-    Public Function Main(args As String()) As Integer
-        Const app = "XMftMirror.exe"
-        Const vss = "VSS"
+    ' • Bei copyReparsePoints = False werden Junctions und Symlinks in der Quelle komplett ignoriert.
+    ' • Bei copyReparsePoints = True werden sie als Link-Objekt übertragen, ohne ihrem Zielverzeichnis in der Quelle zu folgen.
+    Private Const _copyReparsePoints As Boolean = True
+    Private Const _app = "XMftMirror.exe"
+    Private Const _vss = "VSS"
+    Private Const _dryRun = "DRYRUN"
 
-        If args Is Nothing OrElse args.Length <> 3 Then
-            Console.Error.WriteLine($"Usage:   {app} <src>      <dst>      [{vss}]")
-            Console.Error.WriteLine($"Example: {app} C:\__Daten M:\__Daten {vss}")
+    Public Function Main(args As String()) As Integer
+
+        If args Is Nothing OrElse args.Length < 2 Then
+            Console.Error.WriteLine($"Usage:   {_app} <src>      <dst>      [/{_vss}] [/{_dryRun}]")
+            Console.Error.WriteLine($"Example: {_app} C:\__Daten M:\__Daten /{_vss}")
             Return 1
         End If
 
         Dim useVss As Boolean
-        If Not TryParseVssFlag(args(2), useVss) Then
-            Console.Error.WriteLine($"Invalid value for [{vss}]: '{args(2)}' (valid: {vss})")
-            Return 1
-        End If
 
-        Dim srcFull As String = Path.GetFullPath(args(0)).TrimEnd("\"c)
-        Dim dstFull As String = Path.GetFullPath(args(1)).TrimEnd("\"c)
+        Dim i = 0
+        Dim srcFull As String = Path.GetFullPath(args(i)).TrimEnd("\"c)
+        i += 1
+        Dim dstFull As String = Path.GetFullPath(args(i)).TrimEnd("\"c)
+        i += 1
+        While i < args.Length
+            If Not useVss Then useVss = args(i) = _vss
+            If Not UseDryRun Then UseDryRun = args(i) = _dryRun
+            i += 1
+        End While
 
         Dim srcDriveRoot As String = Path.GetPathRoot(srcFull)
         Dim dstDriveRoot As String = Path.GetPathRoot(dstFull)
@@ -32,7 +43,7 @@ Friend Module Main_Module
             Return 1
         End If
 
-        WriteInfo($"{app.PadLeft(tab1)} ""{srcFull}"" ""{dstFull}"" {If(useVss, vss, "")}")
+        WriteInfo($"{_app.PadLeft(tab1)} ""{srcFull}"" ""{dstFull}"" {If(useVss, _vss, "")}")
 
         If useVss Then
             MftMirrorVss(srcFull, dstFull)
@@ -46,22 +57,6 @@ Friend Module Main_Module
         Else
             Return 0
         End If
-    End Function
-
-    Private Function TryParseVssFlag(raw As String, ByRef value As Boolean) As Boolean
-        Select Case raw.Trim.ToUpper
-            Case "VSS"
-                value = True
-                Return True
-
-            Case ""
-                value = False
-                Return True
-
-            Case Else
-                value = False
-                Return False
-        End Select
     End Function
 
     Private Sub MftMirror(sSrc As String, sDst As String)
@@ -140,7 +135,7 @@ Friend Module Main_Module
 
         Dim swCompare = Stopwatch.StartNew()
         Dim unchangedBySrcRecord As Dictionary(Of ULong, String) = Nothing
-        Dim deltas = MftTreeDiff_Module.CompareSubtrees(srcItems, dstItems, srcSub:=srcSub, dstSub:=dstSub, copyReparsePoints:=True, unchangedBySrcRecord:=unchangedBySrcRecord)
+        Dim deltas = MftTreeDiff_Module.CompareSubtrees(srcItems, dstItems, srcSub:=srcSub, dstSub:=dstSub, copyReparsePoints:=_copyReparsePoints, unchangedBySrcRecord:=unchangedBySrcRecord)
         swCompare.Stop()
         With True
             Dim labelCompare As String = $"{NameOf(MftTreeDiff_Module.CompareSubtrees)}:"

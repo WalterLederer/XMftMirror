@@ -1,32 +1,42 @@
 ﻿Friend Module Log_Module
 
-    Public Sub WriteAction(
-                           action As ETreeDeltaAction,
-                           relativePath As String,
-                           utcTime As Date?,
-                           size As Long?,
-                           Optional dstUtcTime As Date? = Nothing,
-                           Optional dstSize As Long? = Nothing
-                           )
+    Public Function WriteAction(
+                                action As ETreeDeltaAction,
+                                relativePath As String,
+                                utcTime As Date?,
+                                size As Long?,
+                                Optional dstUtcTime As Date? = Nothing,
+                                Optional dstSize As Long? = Nothing
+                                ) As Boolean
 
         Dim tsText = If(utcTime.HasValue, utcTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), "-")
-        Dim sizeText = If(size.HasValue, $"{size.Value:N0}", "-")
-        Dim line = $"[{action}] ""{relativePath}"" | {tsText} | {FormatFileSize(sizeText)}"
+        Dim sizeVal = If(size, 0)
+        Dim line = $"{GetTimestamp()} [{action,12}] "
+        Dim len2 = line.Length
+        line &= $"{tsText} | {FormatFileSize(sizeVal)}"
+        line &= $" | ""{relativePath}"""
 
+        Dim line2 = ""
         If dstUtcTime.HasValue OrElse dstSize.HasValue Then
             Dim dstTsText = If(dstUtcTime.HasValue, dstUtcTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), "-")
-            Dim dstSizeText = If(dstSize.HasValue, $"{dstSize.Value:N0}", "-")
-            line &= $" | dst({dstTsText} | {FormatFileSize(dstSizeText)})"
+            Dim dstSizeVal = If(dstSize, 0)
+            line2 = $"{Space(len2 - 6)} dst| {dstTsText} | {FormatFileSize(dstSizeVal)} |"
         End If
 
         Dim prevColor As ConsoleColor = Console.ForegroundColor
         Try
             Console.ForegroundColor = ConsoleColor.White
-            Console.WriteLine($"{GetTimestamp()} {line}")
+            Console.WriteLine($"{line}")
+            If line2 <> "" Then
+                Console.ForegroundColor = ConsoleColor.Blue
+                Console.WriteLine($"{line2}")
+            End If
         Finally
             Console.ForegroundColor = prevColor
         End Try
-    End Sub
+
+        Return Not UseDryRun
+    End Function
 
     Public Sub WriteError(
                           action As ETreeDeltaAction,
@@ -36,7 +46,8 @@
         Dim prevColor As ConsoleColor = Console.ForegroundColor
         Try
             Console.ForegroundColor = ConsoleColor.Red
-            Console.WriteLine($"{GetTimestamp()} [{action}] ""{relativePath}"" -> ERROR: {ex.Message}")
+            Dim s = $"{GetTimestamp()} [{action}] ""{relativePath}"" -> ERROR: {ex.Message}"
+            Console.WriteLine(s)
         Finally
             Console.ForegroundColor = prevColor
         End Try
@@ -51,29 +62,27 @@
         Finally
             Console.ForegroundColor = prevColor
         End Try
-        ErrorCount += 1
     End Sub
 
-    Private Function FormatFileSize(size As Long?) As String
-        If Not size.HasValue Then
-            Return "-"
-        End If
-
-        Dim bytes As Long = size.Value
+    Private Function FormatFileSize(size As Long) As String
+        Dim s As String
+        Dim bytes As Long = size
         If bytes < 1024L Then
-            Return $"{bytes} B"
+            s = $"{bytes}  B"
+        Else
+            Dim units As String() = {"KB", "MB", "GB", "TB"}
+            Dim value As Double = bytes / 1024.0R
+            Dim unitIndex As Integer = 0
+
+            While value >= 1024.0R AndAlso unitIndex < units.Length - 1
+                value /= 1024.0R
+                unitIndex += 1
+            End While
+
+            s = $"{value:0.00} {units(unitIndex)}"
         End If
 
-        Dim units As String() = {"KB", "MB", "GB", "TB"}
-        Dim value As Double = bytes / 1024.0R
-        Dim unitIndex As Integer = 0
-
-        While value >= 1024.0R AndAlso unitIndex < units.Length - 1
-            value /= 1024.0R
-            unitIndex += 1
-        End While
-
-        Return $"{value:0.0} {units(unitIndex)}"
+        Return s.PadLeft(9)
     End Function
 
     Private Function GetTimestamp() As String

@@ -52,18 +52,29 @@ Public Module ReparsePointCopier_Module
                 Try
                     Dim parentDir As String = Path.GetDirectoryName(dstPath)
                     If Not String.IsNullOrEmpty(parentDir) Then
-                        Directory.CreateDirectory(parentDir)
+                        If Not UseDryRun Then
+                            Directory.CreateDirectory(parentDir)
+                        End If
                     End If
 
-                    Dim srcTs As Date = File.GetLastWriteTimeUtc(srcPath)
-                    Dim dstTs As Date? = If(
-                                            File.Exists(dstPath) OrElse Directory.Exists(dstPath),
-                                            File.GetLastWriteTimeUtc(dstPath),
+                    Dim srcTs As Date? = If(
+                                            item.LastWriteUtcTicks > 0L,
+                                            New Date(item.LastWriteUtcTicks, DateTimeKind.Utc),
                                             CType(Nothing, Date?))
-                    Dim dstSize As Long? = If(dstTs.HasValue, 0L, CType(Nothing, Long?))
 
-                    WriteAction(item.Action, item.RelativePath, srcTs, 0L, dstTs, dstSize)
-                    ReparsePointCopier_Module.CopyReparsePoint(srcPath, dstPath)
+                    Dim dstTs As Date? = Nothing
+                    Dim dstSize As Long? = Nothing
+                    If File.Exists(dstPath) OrElse Directory.Exists(dstPath) Then
+                        dstTs = If(
+                                   item.IsDirectory,
+                                   Directory.GetLastWriteTimeUtc(dstPath),
+                                   File.GetLastWriteTimeUtc(dstPath))
+                        dstSize = 0L
+                    End If
+
+                    If WriteAction(item.Action, item.RelativePath, srcTs, size:=0L, dstTs, dstSize) Then
+                        ReparsePointCopier_Module.CopyReparsePoint(srcPath, dstPath, isDir:=item.IsDirectory)
+                    End If
 
                 Catch ex As Exception
                     WriteError(item.Action, item.RelativePath, ex)
@@ -76,9 +87,13 @@ Public Module ReparsePointCopier_Module
     ''' <summary>
     ''' Kopiert eine NTFS-Junction oder einen Datei-/Verzeichnis-Symlink inklusive Originalziel.
     ''' </summary>
-    Private Sub CopyReparsePoint(srcPath As String, dstPath As String)
-        Dim srcAttrs As FileAttributes = File.GetAttributes(srcPath)
-        Dim isDir As Boolean = (srcAttrs And FileAttributes.Directory) <> 0
+    Private Sub CopyReparsePoint(
+                                 srcPath As String,
+                                 dstPath As String,
+                                 isDir As Boolean
+                                 )
+        ' Dim srcAttrs As FileAttributes = File.GetAttributes(srcPath)
+        ' Dim isDir As Boolean = (srcAttrs And FileAttributes.Directory) <> 0
 
         Dim reparseBuffer(MAXIMUM_REPARSE_DATA_BUFFER_SIZE - 1) As Byte
         Dim bytesReturned As UInteger = 0UI

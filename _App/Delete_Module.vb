@@ -11,8 +11,9 @@ Friend Module Delete_Module
             Dim dstPath As String = EnsureExtendedPath(Path.Combine(dstRoot, item.RelativePath))
             Try
                 Dim ts As Date? = If(Directory.Exists(dstPath), Directory.GetLastWriteTimeUtc(dstPath), CType(Nothing, Date?))
-                WriteAction(item.Action, item.RelativePath, ts, Nothing)
-                DeleteDirectoryForce(dstPath)
+                If WriteAction(item.Action, item.RelativePath, ts, Nothing) Then
+                    DeleteDirectoryForce(dstPath)
+                End If
 
             Catch ex As Exception
                 WriteError(item.Action, item.RelativePath, ex)
@@ -32,8 +33,9 @@ Friend Module Delete_Module
             Dim size As Long? = Nothing
             Try
                 ReadFileMeta(dstPath, ts, size)
-                WriteAction(item.Action, item.RelativePath, ts, size)
-                DeleteFileForce(dstPath)
+                If WriteAction(item.Action, item.RelativePath, ts, size) Then
+                    DeleteFileForce(dstPath)
+                End If
 
             Catch ex As Exception
                 WriteError(item.Action, item.RelativePath, ex)

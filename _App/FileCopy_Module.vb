@@ -40,7 +40,9 @@ Friend Module FileCopy_Module
             Try
                 Dim parentDir As String = Path.GetDirectoryName(dstPath)
                 If Not String.IsNullOrEmpty(parentDir) Then
-                    Directory.CreateDirectory(parentDir)
+                    If Not UseDryRun Then
+                        Directory.CreateDirectory(parentDir)
+                    End If
                 End If
 
                 Dim srcInfo As New FileInfo(srcPath)
@@ -51,7 +53,9 @@ Friend Module FileCopy_Module
                 Dim dstTs As Date? = Nothing
                 Dim dstSize As Long? = Nothing
                 If ReadFileMeta(dstPath, dstTs, dstSize) Then
-                    ClearBlockingAttributes(dstPath)
+                    If Not UseDryRun Then
+                        ClearBlockingAttributes(dstPath)
+                    End If
                 End If
 
                 Dim existingDstTarget As String = Nothing
@@ -59,21 +63,23 @@ Friend Module FileCopy_Module
 
                 If item.IsHardLink AndAlso copiedBySrcRecord.TryGetValue(item.SrcRecordIndex, existingDstTarget) Then
                     ' CreateHardLinkW verlangt, dass lpFileName noch nicht existiert
-                    If File.Exists(dstPath) Then
-                        File.Delete(dstPath)
-                    End If
 
-                    WriteAction(ETreeDeltaAction.CopyHardlink, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize)
-                    If CreateHardLinkW(dstPath, existingDstTarget, IntPtr.Zero) Then
-                        linked = True
+                    If WriteAction(ETreeDeltaAction.CopyHardlink, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
+                        If File.Exists(dstPath) Then
+                            File.Delete(dstPath)
+                        End If
+                        If CreateHardLinkW(dstPath, existingDstTarget, IntPtr.Zero) Then
+                            linked = True
+                        End If
                     End If
                 End If
 
                 If Not linked Then
-                    WriteAction(item.Action, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize)
-                    CopyAndVerify(srcPath, dstPath, item.RelativePath)
-                    File.SetLastWriteTimeUtc(dstPath, srcLastWriteUtc)
-                    File.SetAttributes(dstPath, srcAttrs)
+                    If WriteAction(item.Action, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
+                        CopyAndVerify(srcPath, dstPath, item.RelativePath)
+                        File.SetLastWriteTimeUtc(dstPath, srcLastWriteUtc)
+                        File.SetAttributes(dstPath, srcAttrs)
+                    End If
 
                     If item.IsHardLink AndAlso Not copiedBySrcRecord.ContainsKey(item.SrcRecordIndex) Then
                         copiedBySrcRecord(item.SrcRecordIndex) = dstPath

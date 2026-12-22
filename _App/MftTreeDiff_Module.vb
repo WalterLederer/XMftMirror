@@ -19,11 +19,9 @@ Public Module MftTreeDiff_Module
         Public DstRecordIndex As ULong
         Public Size As Long
         Public IsHardLink As Boolean
+        Public IsDirectory As Boolean
+        Public LastWriteUtcTicks As Long
     End Structure
-
-    ' • Bei copyReparsePoints = False werden Junctions und Symlinks in der Quelle komplett ignoriert.
-    ' • Bei copyReparsePoints = True werden sie als Link-Objekt übertragen, ohne ihrem Zielverzeichnis in der Quelle zu folgen.
-    Private Const _copyReparsePoints As Boolean = True
 
     Private Const NTFS_ROOT_FRN As ULong = 5UL
     Private Const _twoSecondsTicks As Long = 2L * TimeSpan.TicksPerSecond
@@ -200,13 +198,21 @@ Public Module MftTreeDiff_Module
 
                 If srcNode.IsReparsePoint Then
                     If copyReparsePoints Then
+                        If existsInDst AndAlso dstNode.IsReparsePoint Then
+                            ' Bereits als Reparse Point im Ziel vorhanden -> nicht löschen
+                            pathSegments.RemoveAt(pathSegments.Count - 1)
+                            Continue For
+                        End If
+
                         If existsInDst Then
                             Dim dstItem As LinearMftParser_Module.MftItem_ = dstItems(dstNode.RecordIndex)
                             deltas.Add(New TreeDeltaItem_ With
                                        {
                                            .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),
                                            .RelativePath = JoinPathSegments(pathSegments),
-                                           .DstRecordIndex = dstNode.RecordIndex
+                                           .DstRecordIndex = dstNode.RecordIndex,
+                                           .IsDirectory = dstItem.IsDirectory,
+                                           .LastWriteUtcTicks = dstItem.LastWriteUtcTicks
                                        })
                         End If
 
@@ -214,7 +220,9 @@ Public Module MftTreeDiff_Module
                                    {
                                        .Action = ETreeDeltaAction.CopyReparse,
                                        .RelativePath = JoinPathSegments(pathSegments),
-                                       .SrcRecordIndex = srcNode.RecordIndex
+                                       .SrcRecordIndex = srcNode.RecordIndex,
+                                       .IsDirectory = srcItem.IsDirectory,
+                                       .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
                                    })
                     End If
 
@@ -224,9 +232,9 @@ Public Module MftTreeDiff_Module
 
                 If srcItem.IsDirectory Then
                     Dim dstIsNormalDir As Boolean =
-                        existsInDst AndAlso
-                        Not dstNode.IsReparsePoint AndAlso
-                        dstItems(dstNode.RecordIndex).IsDirectory
+                                   existsInDst AndAlso
+                                   Not dstNode.IsReparsePoint AndAlso
+                                   dstItems(dstNode.RecordIndex).IsDirectory
 
                     If dstIsNormalDir Then
                         CompareDirectoryPair(
@@ -247,7 +255,9 @@ Public Module MftTreeDiff_Module
                                        {
                                            .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),
                                            .RelativePath = JoinPathSegments(pathSegments),
-                                           .DstRecordIndex = dstNode.RecordIndex
+                                           .DstRecordIndex = dstNode.RecordIndex,
+                                           .IsDirectory = dstItem.IsDirectory,
+                                           .LastWriteUtcTicks = dstItem.LastWriteUtcTicks
                                        })
                         End If
 
@@ -268,7 +278,9 @@ Public Module MftTreeDiff_Module
                                        .RelativePath = JoinPathSegments(pathSegments),
                                        .SrcRecordIndex = srcNode.RecordIndex,
                                        .Size = srcItem.Size,
-                                       .IsHardLink = (srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1)
+                                       .IsHardLink = (srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1),
+                                       .IsDirectory = srcItem.IsDirectory,
+                                       .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
                                    })
                     Else
                         Dim dstItem As LinearMftParser_Module.MftItem_ = dstItems(dstNode.RecordIndex)
@@ -277,14 +289,18 @@ Public Module MftTreeDiff_Module
                                        {
                                            .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),
                                            .RelativePath = JoinPathSegments(pathSegments),
-                                           .DstRecordIndex = dstNode.RecordIndex
+                                           .DstRecordIndex = dstNode.RecordIndex,
+                                           .IsDirectory = dstItem.IsDirectory,
+                                           .LastWriteUtcTicks = dstItem.LastWriteUtcTicks
                                        })
                             deltas.Add(New TreeDeltaItem_ With
                                        {
                                            .Action = ETreeDeltaAction.CopyNew,
                                            .RelativePath = JoinPathSegments(pathSegments),
                                            .SrcRecordIndex = srcNode.RecordIndex,
-                                           .Size = srcItem.Size
+                                           .Size = srcItem.Size,
+                                           .IsDirectory = srcItem.IsDirectory,
+                                           .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
                                        })
                         ElseIf srcItem.Size <> dstItem.Size OrElse
                                 Math.Abs(srcItem.LastWriteUtcTicks - dstItem.LastWriteUtcTicks) > _twoSecondsTicks Then
@@ -295,7 +311,9 @@ Public Module MftTreeDiff_Module
                                            .SrcRecordIndex = srcNode.RecordIndex,
                                            .DstRecordIndex = dstNode.RecordIndex,
                                            .Size = srcItem.Size,
-                                           .IsHardLink = (srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1)
+                                           .IsHardLink = (srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1),
+                                           .IsDirectory = srcItem.IsDirectory,
+                                           .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
                                        })
 
                         ElseIf existingBySrcRecord IsNot Nothing AndAlso
@@ -321,7 +339,9 @@ Public Module MftTreeDiff_Module
                            {
                                .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),
                                .RelativePath = JoinPathSegments(pathSegments),
-                               .DstRecordIndex = leftover.RecordIndex
+                               .DstRecordIndex = leftover.RecordIndex,
+                               .IsDirectory = dstItem.IsDirectory,
+                               .LastWriteUtcTicks = dstItem.LastWriteUtcTicks
                            })
                 pathSegments.RemoveAt(pathSegments.Count - 1)
             Next leftover
@@ -364,7 +384,9 @@ Public Module MftTreeDiff_Module
                                {
                                    .Action = ETreeDeltaAction.CopyReparse,
                                    .RelativePath = JoinPathSegments(pathSegments),
-                                   .SrcRecordIndex = childNode.RecordIndex
+                                   .SrcRecordIndex = childNode.RecordIndex,
+                                   .IsDirectory = childItem.IsDirectory,
+                                   .LastWriteUtcTicks = childItem.LastWriteUtcTicks
                                })
                 End If
             ElseIf childItem.IsDirectory Then
@@ -382,7 +404,9 @@ Public Module MftTreeDiff_Module
                                .RelativePath = JoinPathSegments(pathSegments),
                                .SrcRecordIndex = childNode.RecordIndex,
                                .Size = childItem.Size,
-                               .IsHardLink = (childItem.Links IsNot Nothing AndAlso childItem.Links.Count > 1)
+                               .IsHardLink = (childItem.Links IsNot Nothing AndAlso childItem.Links.Count > 1),
+                               .IsDirectory = childItem.IsDirectory,
+                               .LastWriteUtcTicks = childItem.LastWriteUtcTicks
                            })
             End If
             pathSegments.RemoveAt(pathSegments.Count - 1)
