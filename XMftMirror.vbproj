@@ -4,6 +4,8 @@
     <TargetFramework>net9.0-windows</TargetFramework>
     <PlatformTarget>x64</PlatformTarget>
     <RootNamespace>XMftMirror</RootNamespace>
+    <OptionStrict>On</OptionStrict>
+    <OptionCompare>Text</OptionCompare>
   </PropertyGroup>
 
   <ItemGroup>

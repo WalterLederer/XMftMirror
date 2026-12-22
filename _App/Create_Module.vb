@@ -11,8 +11,9 @@ Friend Module Create_Module
             Dim dstPath As String = EnsureExtendedPath(Path.Combine(dstRoot, item.RelativePath))
             Try
                 Dim ts As Date? = If(Directory.Exists(srcPath), Directory.GetLastWriteTimeUtc(srcPath), CType(Nothing, Date?))
-                WriteAction(item.Action, item.RelativePath, ts, Nothing)
-                Directory.CreateDirectory(dstPath)
+                If WriteAction(item.Action, item.RelativePath, ts, Nothing) Then
+                    Directory.CreateDirectory(dstPath)
+                End If
 
             Catch ex As Exception
                 WriteError(item.Action, item.RelativePath, ex)
