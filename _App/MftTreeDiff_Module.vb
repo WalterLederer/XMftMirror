@@ -43,15 +43,15 @@ Public Module MftTreeDiff_Module
                                     ) As List(Of TreeDeltaItem_)
 
         Dim existingMap As New Dictionary(Of ULong, String)
-        Dim srcSegments = srcSub.Split(_separator, StringSplitOptions.RemoveEmptyEntries)
-        Dim dstSegments = dstSub.Split(_separator, StringSplitOptions.RemoveEmptyEntries)
+        Dim srcSegments = srcSub.Split(_separator, StringSplitOptions.RemoveEmptyEntries).ToList
+        Dim dstSegments = dstSub.Split(_separator, StringSplitOptions.RemoveEmptyEntries).ToList
 
         Dim srcChildren = BuildChildrenIndex(srcItems)
         Dim dstChildren = BuildChildrenIndex(dstItems)
 
         Dim srcRootId As ULong = ResolveFolderRecordIndex(srcItems, srcChildren, srcSegments)
         If srcRootId = 0UL Then
-            Throw New DirectoryNotFoundException($"Source folder '\{String.Join("\", srcSegments)}' in $MFT not found.")
+            Throw New DirectoryNotFoundException($"Source folder '\{JoinPathSegments(srcSegments)}' in $MFT not found.")
         End If
 
         Dim dstRootId As ULong = ResolveFolderRecordIndex(dstItems, dstChildren, dstSegments)
@@ -86,7 +86,7 @@ Public Module MftTreeDiff_Module
     Private Function ResolveFolderRecordIndex(
                                               items As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
                                               childrenIndex As Dictionary(Of ULong, List(Of TreeNodeRef_)),
-                                              segments As String()
+                                              segments As List(Of String)
                                               ) As ULong
 
         Dim currentParent As ULong = NTFS_ROOT_FRN
@@ -205,7 +205,7 @@ Public Module MftTreeDiff_Module
                             deltas.Add(New TreeDeltaItem_ With
                                        {
                                            .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),
-                                           .RelativePath = String.Join("\", pathSegments),
+                                           .RelativePath = JoinPathSegments(pathSegments),
                                            .DstRecordIndex = dstNode.RecordIndex
                                        })
                         End If
@@ -213,7 +213,7 @@ Public Module MftTreeDiff_Module
                         deltas.Add(New TreeDeltaItem_ With
                                    {
                                        .Action = ETreeDeltaAction.CopyReparse,
-                                       .RelativePath = String.Join("\", pathSegments),
+                                       .RelativePath = JoinPathSegments(pathSegments),
                                        .SrcRecordIndex = srcNode.RecordIndex
                                    })
                     End If
@@ -246,7 +246,7 @@ Public Module MftTreeDiff_Module
                             deltas.Add(New TreeDeltaItem_ With
                                        {
                                            .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),
-                                           .RelativePath = String.Join("\", pathSegments),
+                                           .RelativePath = JoinPathSegments(pathSegments),
                                            .DstRecordIndex = dstNode.RecordIndex
                                        })
                         End If
@@ -265,7 +265,7 @@ Public Module MftTreeDiff_Module
                         deltas.Add(New TreeDeltaItem_ With
                                    {
                                        .Action = ETreeDeltaAction.CopyNew,
-                                       .RelativePath = String.Join("\", pathSegments),
+                                       .RelativePath = JoinPathSegments(pathSegments),
                                        .SrcRecordIndex = srcNode.RecordIndex,
                                        .Size = srcItem.Size,
                                        .IsHardLink = (srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1)
@@ -276,13 +276,13 @@ Public Module MftTreeDiff_Module
                             deltas.Add(New TreeDeltaItem_ With
                                        {
                                            .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),
-                                           .RelativePath = String.Join("\", pathSegments),
+                                           .RelativePath = JoinPathSegments(pathSegments),
                                            .DstRecordIndex = dstNode.RecordIndex
                                        })
                             deltas.Add(New TreeDeltaItem_ With
                                        {
                                            .Action = ETreeDeltaAction.CopyNew,
-                                           .RelativePath = String.Join("", pathSegments),
+                                           .RelativePath = JoinPathSegments(pathSegments),
                                            .SrcRecordIndex = srcNode.RecordIndex,
                                            .Size = srcItem.Size
                                        })
@@ -291,7 +291,7 @@ Public Module MftTreeDiff_Module
                             deltas.Add(New TreeDeltaItem_ With
                                        {
                                            .Action = ETreeDeltaAction.CopyModified,
-                                           .RelativePath = String.Join("", pathSegments),
+                                           .RelativePath = JoinPathSegments(pathSegments),
                                            .SrcRecordIndex = srcNode.RecordIndex,
                                            .DstRecordIndex = dstNode.RecordIndex,
                                            .Size = srcItem.Size,
@@ -303,7 +303,7 @@ Public Module MftTreeDiff_Module
                             ' Nur für echte Hardlinks (mehr als ein Name im selben $MFT-Record) merken,
                             ' damit für normale Einzeldateien weiterhin kein Pfad-String entsteht
                             If srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1 Then
-                                existingBySrcRecord(srcNode.RecordIndex) = String.Join("\", pathSegments)
+                                existingBySrcRecord(srcNode.RecordIndex) = JoinPathSegments(pathSegments)
                             End If
 
                         End If
@@ -320,13 +320,17 @@ Public Module MftTreeDiff_Module
                 deltas.Add(New TreeDeltaItem_ With
                            {
                                .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),
-                               .RelativePath = String.Join("", pathSegments),
+                               .RelativePath = JoinPathSegments(pathSegments),
                                .DstRecordIndex = leftover.RecordIndex
                            })
                 pathSegments.RemoveAt(pathSegments.Count - 1)
             Next leftover
         End If
     End Sub
+
+    Private Function JoinPathSegments(pathSegments As List(Of String)) As String
+        Return String.Join("\", pathSegments)
+    End Function
 
     Private Sub EmitEntireSubtreeAsNew(
                                        srcDirId As ULong,
@@ -344,7 +348,7 @@ Public Module MftTreeDiff_Module
                 deltas.Add(New TreeDeltaItem_ With
                            {
                                .Action = ETreeDeltaAction.CreateDir,
-                               .RelativePath = String.Join("", pathSegments),
+                               .RelativePath = JoinPathSegments(pathSegments),
                                .SrcRecordIndex = srcDirId
                            })
             End If
@@ -359,7 +363,7 @@ Public Module MftTreeDiff_Module
                     deltas.Add(New TreeDeltaItem_ With
                                {
                                    .Action = ETreeDeltaAction.CopyReparse,
-                                   .RelativePath = String.Join("", pathSegments),
+                                   .RelativePath = JoinPathSegments(pathSegments),
                                    .SrcRecordIndex = childNode.RecordIndex
                                })
                 End If
@@ -375,7 +379,7 @@ Public Module MftTreeDiff_Module
                 deltas.Add(New TreeDeltaItem_ With
                            {
                                .Action = ETreeDeltaAction.CopyNew,
-                               .RelativePath = String.Join("", pathSegments),
+                               .RelativePath = JoinPathSegments(pathSegments),
                                .SrcRecordIndex = childNode.RecordIndex,
                                .Size = childItem.Size,
                                .IsHardLink = (childItem.Links IsNot Nothing AndAlso childItem.Links.Count > 1)
