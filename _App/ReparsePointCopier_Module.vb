@@ -1,4 +1,4 @@
-Imports System.ComponentModel
+﻿Imports System.ComponentModel
 Imports System.IO
 Imports System.Runtime.InteropServices
 Imports Microsoft.Win32.SafeHandles

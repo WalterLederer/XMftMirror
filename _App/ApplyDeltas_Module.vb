@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 Imports System.Security.Cryptography
 
 Friend Module ApplyDeltas_Module

@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 Imports System.Runtime.InteropServices
 Imports System.Security.Cryptography
 
@@ -57,7 +57,7 @@ Friend Module FileCopy_Module
                 Dim existingDstTarget As String = Nothing
                 Dim linked As Boolean = False
 
-                If item.SrcRecordIndex <> 0UL AndAlso copiedBySrcRecord.TryGetValue(item.SrcRecordIndex, existingDstTarget) Then
+                If item.IsHardLink AndAlso copiedBySrcRecord.TryGetValue(item.SrcRecordIndex, existingDstTarget) Then
                     ' CreateHardLinkW verlangt, dass lpFileName noch nicht existiert
                     If File.Exists(dstPath) Then
                         File.Delete(dstPath)
@@ -75,7 +75,7 @@ Friend Module FileCopy_Module
                     File.SetLastWriteTimeUtc(dstPath, srcLastWriteUtc)
                     File.SetAttributes(dstPath, srcAttrs)
 
-                    If item.SrcRecordIndex <> 0UL AndAlso Not copiedBySrcRecord.ContainsKey(item.SrcRecordIndex) Then
+                    If item.IsHardLink AndAlso Not copiedBySrcRecord.ContainsKey(item.SrcRecordIndex) Then
                         copiedBySrcRecord(item.SrcRecordIndex) = dstPath
                     End If
                 End If
@@ -86,12 +86,12 @@ Friend Module FileCopy_Module
         Next item
     End Sub
 
-    Public Sub CopyAndVerify(
-                             srcPath As String,
-                             dstPath As String,
-                             Optional displayPath As String = Nothing,
-                             Optional bufferSize As Integer = 1024 * 1024
-                             )
+    Private Sub CopyAndVerify(
+                              srcPath As String,
+                              dstPath As String,
+                              Optional displayPath As String = Nothing,
+                              Optional bufferSize As Integer = 1024 * 1024
+                              )
 
         Dim buffer(bufferSize - 1) As Byte
         Dim srcHash As Byte() = Nothing

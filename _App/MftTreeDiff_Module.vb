@@ -1,4 +1,4 @@
-Imports System.IO
+﻿Imports System.IO
 
 Public Module MftTreeDiff_Module
 
@@ -18,6 +18,7 @@ Public Module MftTreeDiff_Module
         Public SrcRecordIndex As ULong
         Public DstRecordIndex As ULong
         Public Size As Long
+        Public IsHardLink As Boolean
     End Structure
 
     ' • Bei copyReparsePoints = False werden Junctions und Symlinks in der Quelle komplett ignoriert.
@@ -266,7 +267,8 @@ Public Module MftTreeDiff_Module
                                        .Action = ETreeDeltaAction.CopyNew,
                                        .RelativePath = String.Join("\", pathSegments),
                                        .SrcRecordIndex = srcNode.RecordIndex,
-                                       .Size = srcItem.Size
+                                       .Size = srcItem.Size,
+                                       .IsHardLink = (srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1)
                                    })
                     Else
                         Dim dstItem As LinearMftParser_Module.MftItem_ = dstItems(dstNode.RecordIndex)
@@ -292,7 +294,8 @@ Public Module MftTreeDiff_Module
                                            .RelativePath = String.Join("", pathSegments),
                                            .SrcRecordIndex = srcNode.RecordIndex,
                                            .DstRecordIndex = dstNode.RecordIndex,
-                                           .Size = srcItem.Size
+                                           .Size = srcItem.Size,
+                                           .IsHardLink = (srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1)
                                        })
 
                         ElseIf existingBySrcRecord IsNot Nothing AndAlso
@@ -374,7 +377,8 @@ Public Module MftTreeDiff_Module
                                .Action = ETreeDeltaAction.CopyNew,
                                .RelativePath = String.Join("", pathSegments),
                                .SrcRecordIndex = childNode.RecordIndex,
-                               .Size = childItem.Size
+                               .Size = childItem.Size,
+                               .IsHardLink = (childItem.Links IsNot Nothing AndAlso childItem.Links.Count > 1)
                            })
             End If
             pathSegments.RemoveAt(pathSegments.Count - 1)

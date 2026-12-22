@@ -1,4 +1,4 @@
-Imports System.Management
+﻿Imports System.Management
 
 Public NotInheritable Class VssSnapshotScope_
     Implements IDisposable

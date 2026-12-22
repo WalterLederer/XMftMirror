@@ -1,2 +1,2 @@
-*.vb text working-tree-encoding=UTF-16LE-BOM diff=text eol=crlf
-*.Designer.vb text -working-tree-encoding diff=text eol=crlf
+﻿*.vb text diff=text eol=crlf
+*.Designer.vb text diff=text eol=crlf

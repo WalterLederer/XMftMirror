@@ -9,4 +9,12 @@
   <ItemGroup>
     <PackageReference Include="System.Management" Version="10.0.*" />
   </ItemGroup>
+
+  <ItemGroup>
+    <EditorConfigFiles Remove="C:\__Daten\Dev\VB\XMftMirror\.editorconfig" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="C:\__Daten\Dev\VB\XMftMirror\.editorconfig" />
+  </ItemGroup>
 </Project>

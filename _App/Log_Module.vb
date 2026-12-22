@@ -1,4 +1,4 @@
-Friend Module Log_Module
+﻿Friend Module Log_Module
 
     Public Sub WriteAction(
                            action As ETreeDeltaAction,
