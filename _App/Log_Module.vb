@@ -14,7 +14,7 @@
         Dim line = $"{GetTimestamp()} [{action,12}] "
         Dim len2 = line.Length
         line &= $"{tsText} | {FormatFileSize(sizeVal)}"
-        line &= $" | ""{relativePath}"""
+        line &= $" | {relativePath}"
 
         Dim line2 = ""
         If dstUtcTime.HasValue OrElse dstSize.HasValue Then
