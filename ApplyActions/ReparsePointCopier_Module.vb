@@ -54,7 +54,7 @@ Namespace ApplyActions
                     Try
                         Dim parentDir As String = Path.GetDirectoryName(dstPath)
                         If Not String.IsNullOrEmpty(parentDir) Then
-                            If Not UseDryRun Then
+                            If Not PublicVars.UseDryRun Then
                                 Directory.CreateDirectory(parentDir)
                             End If
                         End If

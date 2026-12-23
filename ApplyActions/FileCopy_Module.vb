@@ -42,7 +42,7 @@ Namespace ApplyActions
                 Try
                     Dim parentDir As String = Path.GetDirectoryName(dstPath)
                     If Not String.IsNullOrEmpty(parentDir) Then
-                        If Not UseDryRun Then
+                        If Not PublicVars.UseDryRun Then
                             Directory.CreateDirectory(parentDir)
                         End If
                     End If
@@ -55,7 +55,7 @@ Namespace ApplyActions
                     Dim dstTs As Date? = Nothing
                     Dim dstSize As Long? = Nothing
                     If ReadFileMeta(dstPath, dstTs, dstSize) Then
-                        If Not UseDryRun Then
+                        If Not PublicVars.UseDryRun Then
                             ClearBlockingAttributes(dstPath)
                         End If
                     End If
@@ -113,7 +113,10 @@ Namespace ApplyActions
                 Using hasher As SHA256 = SHA256.Create()
                     DoCopy(srcPath, dstPath, bufferSize, buffer, srcHash, sw, lastUpdateMs, progressShown, lastLineLength, label, hasher)
                 End Using
-                DoVerify(dstPath, bufferSize, buffer, srcHash, sw, lastUpdateMs, progressShown, lastLineLength, label)
+
+                If PublicVars.UseVerify Then
+                    DoVerify(dstPath, bufferSize, buffer, srcHash, sw, lastUpdateMs, progressShown, lastLineLength, label)
+                End If
 
             Finally
                 sw.Stop()

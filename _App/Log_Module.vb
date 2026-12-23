@@ -25,7 +25,7 @@
 
         Dim prevColor As ConsoleColor = Console.ForegroundColor
         Try
-            If UseDryRun Then
+            If PublicVars.UseDryRun Then
                 Console.ForegroundColor = ConsoleColor.Blue
             Else
                 Console.ForegroundColor = ConsoleColor.White
@@ -39,7 +39,7 @@
             Console.ForegroundColor = prevColor
         End Try
 
-        Return Not UseDryRun
+        Return Not PublicVars.UseDryRun
     End Function
 
     Public Sub WriteError(
@@ -55,7 +55,8 @@
         Finally
             Console.ForegroundColor = prevColor
         End Try
-        ErrorCount += 1
+
+        PublicVars.ErrorCount += 1
     End Sub
 
     Public Sub WriteInfo(line As String)
