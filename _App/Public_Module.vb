@@ -7,6 +7,8 @@
         Public Property UseVerify As Boolean
         Public Property UseVSS As Boolean
 
+        Public Property UseRemoteModeAgent As Boolean
+
     End Class
 
     Friend Property PublicVars As PublicVars_ = New PublicVars_

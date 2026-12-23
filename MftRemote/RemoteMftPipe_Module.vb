@@ -7,6 +7,22 @@ Imports System.Text
 
 Namespace MftRemote
 
+    ' schlankes Binär-Protokoll über NamedPipeServerStream und NamedPipeClientStream (XMftMirror).
+    ' Es überträgt nur den gefilterten Teilbaum (plus die Ordnerkette bis NTFS_ROOT_FRN = 5,
+    ' damit MftTreeDiff.ResolveFolderRecordIndex unverändert funktioniert) komprimiert per GZipStream direkt über SMB-Port 445.
+
+    '
+    ' ### Aufruf auf beiden Seiten
+    ' 1. **Remote-Modus in `Main` (`XMftMirror.exe --agent`):**
+    '   If args.Length = 1 AndAlso String.Equals(args(0), "--agent", StringComparison.OrdinalIgnoreCase) Then
+    '       RemoteMftPipe.ServeSingleRequest()
+    '       Return 0
+    '    End If
+
+    ' 2. Client-Abruf für \\hase\C$\__Daten:vbnet
+    ' Dim srcItems = RemoteMftPipe.FetchRemoteMft("hase", "C"c, "__Daten")
+    '    ' srcCopyRoot für CopyAndVerify bleibt direkt "\\hase\C$\__Daten"
+
     Public Module RemoteMftPipe_Module
 
         Public Const DefaultPipeName As String = "XMftMirror"
@@ -21,7 +37,7 @@ Namespace MftRemote
         ''' inkl. aller Vorfahren-Ordner GZip-komprimiert über die Named Pipe zurück.
         ''' </summary>
         Public Sub ServeSingleRequest(Optional pipeName As String = DefaultPipeName)
-            Dim pipeSecurity As New PipeSecurity()
+            Dim pipeSecurity As New PipeSecurity
             pipeSecurity.AddAccessRule(New PipeAccessRule(
                                                           New SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, Nothing),
                                                           PipeAccessRights.FullControl,
