@@ -6,6 +6,7 @@
         Public Property UseDryRun As Boolean
         Public Property UseVerify As Boolean
         Public Property UseVSS As Boolean
+        Public Property UseNoParallel As Boolean
 
         Public Property UseRemoteModeAgent As Boolean
 
