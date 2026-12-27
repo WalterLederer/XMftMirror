@@ -43,13 +43,14 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 ```bat
 Usage: XMftMirror <src> <dst> [/vss] [/dryRun] [/verify] [/agent] [/noParallel]
 
-ADMIN RIGHTS REQUIRED: {_app} must be run as Administrator to read the source drive's MFT.
+ADMIN RIGHTS REQUIRED: must be run as Administrator to read the source drive's MFT.
 
     /vss        Use Volume Shadow Copy Service (VSS) to read the source drive. 
     /dryRun     Show what would be done, but do not actually copy or delete files.
     /verify     Verify copied files by comparing their contents (slower, but safer).
-    /agent      Use remote agent to read the source drive, e.g. \\hase\C$\__Daten M:\__Daten /agent
     /noParallel Do not read source and destination MFTs in parallel (useful for debugging).
+
+    /agent      INTERNAL USE ONLY: Use remote agent to read the source drive, e.g. \\hase\C$\__Daten M:\__Daten 
 ```
 
 Examples:
@@ -77,13 +78,13 @@ XMftMirror.exe \\hase\C$\__Daten C:\__Daten /VSS
 When started by the remote Service Control Manager, XMftMirror runs in agent mode, serves one named-pipe request, keeps any temporary VSS share alive until the client signals completion, and exits:
 
 ```bat
-XMftMirrorAgent.exe --agent [pipeName]
+XMftMirrorAgent.exe --agent
 ```
 
 ## How It Works
 
 1. **Snapshot (optional):** If VSS is enabled, creates a `ClientAccessible` snapshot for the source volume (locally or on the remote host).
-2. **Parallel `$MFT` read:** Reads source and destination `$MFT` extents sequentially in 4 MB sector-aligned chunks, applies USA fixups, merges extension records, and preserves all hardlink entries per record.
+2. **`$MFT` read:** Reads source and destination `$MFT` extents sequentially in 4 MB sector-aligned chunks, applies USA fixups, merges extension records, and preserves all hardlink entries per record.
 3. **Top-down delta calculation:** Compares direct children of matching directories (case-insensitive) by file size and `LastWriteTimeUtc` (with a 2-second tolerance), collecting `DeleteFile`, `DeleteDir`, `CreateDir`, `CopyNew`, `CopyModified`, and `CopyReparse` items.
 4. **Ordered delta execution:**
    1. Deletes obsolete files (`DeleteFile`, ordered by `DstRecordIndex`).
@@ -96,7 +97,8 @@ XMftMirrorAgent.exe --agent [pipeName]
 ## Operational Notes
 
 * **Timestamp and attribute ordering:** `LastWriteTimeUtc` is always applied before restoring `FileAttributes` so `ReadOnly` files do not block timestamp updates.
-* **Verify read path:** `CopyAndVerify` writes with `FileOptions.WriteThrough` and flushes to disk before computing the destination SHA-256 hash; reading the destination back adds one sequential pass per copied file in the delta.
+* **Verify read path:** (only with /verify option) `CopyAndVerify` writes with `FileOptions.WriteThrough` and flushes to disk before computing the destination SHA-256 hash; reading the destination back adds one sequential pass per copied file in the delta.
+* **Reparse point handling:** Junctions and symlinks are copied as-is without following their targets. Junctions are created with `CreateDirectoryW` and `FSCTL_SET_REPARSE_POINT`, while file symlinks are created with `CreateSymbolicLinkW`. If the target volume does not support reparse points, the operation fails gracefully.
 * **Source encoding in Git:** Keep `.vb` files encoded as UTF-8 (`utf-8-bom` via `.editorconfig` and `*.vb text diff eol=crlf` in `.gitattributes`) so Git treats them as mergeable text rather than binary files.
 
 ## Exit Codes

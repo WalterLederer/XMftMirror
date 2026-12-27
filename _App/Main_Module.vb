@@ -19,15 +19,16 @@ Friend Module Main_Module
 
         If args Is Nothing OrElse args.Length < 2 Then
             Console.Error.WriteLine($"
-Usage: {_app} <src> <dst> [/{_vss}] [/{_dryRun}] [/{_verify}] [/{_agent}] [/{_noParallel}]
+Usage: {_app} <src> <dst> [/{_vss}] [/{_dryRun}] [/{_verify}] [/{_noParallel}] [/{_agent}]
 
 ADMIN RIGHTS REQUIRED: {_app} must be run as Administrator to read the source drive's MFT.
 
     /{_vss}      Use Volume Shadow Copy Service (VSS) to read the source drive. 
     /{_dryRun}   Show what would be done, but do not actually copy or delete files.
     /{_verify}   Verify copied files by comparing their contents (slower, but safer).
-    /{_agent}    Use remote agent to read the source drive, e.g. \\hase\C$\__Daten M:\__Daten /{_agent}
     /{_noParallel} Do not read source and destination MFTs in parallel (useful for debugging).
+
+    /{_agent}    INTERNAL USE ONLY: Use remote agent to read the source drive, e.g. \\hase\C$\__Daten M:\__Daten 
 
 Example: {_app} C:\__Daten M:\__Daten /{_vss} /{_verify}
 ")
@@ -45,7 +46,7 @@ Example: {_app} C:\__Daten M:\__Daten /{_vss} /{_verify}
 
         If PublicVars.UseRemoteModeAgent Then
             ' MftRemote.ServeSingleRequest()
-            MftRemote.RunAsOneShotService(MftRemote.DefaultPipeName)
+            MftRemote.RunAsOneShotService()
             Return 0
         End If
 
