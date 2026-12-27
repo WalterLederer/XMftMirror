@@ -1,6 +1,4 @@
 ﻿Imports System.IO
-Imports System.Runtime.InteropServices.JavaScript.JSType
-Imports XMftMirror.MftRemote
 
 Friend Module Main_Module
 
@@ -19,7 +17,7 @@ Friend Module Main_Module
 
         If args Is Nothing OrElse args.Length < 2 Then
             Console.Error.WriteLine($"
-Usage: {_app} <src> <dst> [/{_vss}] [/{_dryRun}] [/{_verify}] [/{_noParallel}] [/{_agent}]
+Usage: {_app} <src> <dst> [/{_vss}] [/{_dryRun}] [/{_verify}] [/{_noParallel}]
 
 ADMIN RIGHTS REQUIRED: {_app} must be run as Administrator to read the source drive's MFT.
 
