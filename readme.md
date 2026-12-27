@@ -41,27 +41,35 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 ### Single Local Mirror
 
 ```bat
-XMftMirror.exe <src> <dst> <useVss> [dryRun]
+Usage: XMftMirror <src> <dst> [/vss] [/dryRun] [/verify] [/agent] [/noParallel]
+
+ADMIN RIGHTS REQUIRED: {_app} must be run as Administrator to read the source drive's MFT.
+
+    /vss        Use Volume Shadow Copy Service (VSS) to read the source drive. 
+    /dryRun     Show what would be done, but do not actually copy or delete files.
+    /verify     Verify copied files by comparing their contents (slower, but safer).
+    /agent      Use remote agent to read the source drive, e.g. \\hase\C$\__Daten M:\__Daten /{_agent}
+    /noParallel Do not read source and destination MFTs in parallel (useful for debugging).
 ```
 
 Examples:
 
 ```bat
 REM Mirror with VSS snapshot and live SHA-256 verification
-XMftMirror.exe C:\__Daten M:\__Daten true
+XMftMirror.exe C:\__Daten M:\__Daten /VSS
 
 REM Preview planned deletions, directory creations, copies, and links without modifying target
-XMftMirror.exe C:\__Daten M:\__Daten true dryrun
+XMftMirror.exe C:\__Daten M:\__Daten /VSS /dryrun
 
 REM Mirror without VSS
-XMftMirror.exe "C:\My Folder" "M:\My Folder" false
+XMftMirror.exe "C:\My Folder" "M:\My Folder" /VSS
 ```
 
 ### Remote Administrative Shares
 
 ```bat
 REM Pull backup from remote PC "hase" using a transient remote agent and VSS share
-XMftMirror.exe \\hase\C\$\__Daten C:\__Daten true
+XMftMirror.exe \\hase\C$\__Daten C:\__Daten /VSS
 ```
 
 ### One-Shot Remote Agent Mode (Internal)
