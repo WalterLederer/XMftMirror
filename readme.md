@@ -48,7 +48,7 @@ ADMIN RIGHTS REQUIRED: {_app} must be run as Administrator to read the source dr
     /vss        Use Volume Shadow Copy Service (VSS) to read the source drive. 
     /dryRun     Show what would be done, but do not actually copy or delete files.
     /verify     Verify copied files by comparing their contents (slower, but safer).
-    /agent      Use remote agent to read the source drive, e.g. \\hase\C$\__Daten M:\__Daten /{_agent}
+    /agent      Use remote agent to read the source drive, e.g. \\hase\C$\__Daten M:\__Daten /agent
     /noParallel Do not read source and destination MFTs in parallel (useful for debugging).
 ```
 
