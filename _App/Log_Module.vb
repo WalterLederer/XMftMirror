@@ -10,7 +10,7 @@
                                 ) As Boolean
 
         Dim tsText = If(utcTime.HasValue, utcTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), "-")
-        Dim sizeVal = If(size, 0)
+        Dim sizeVal = If(size, 0L)
         Dim line = $"{GetTimestamp()} [{action,12}] "
         Dim len2 = line.Length
         line &= $"{tsText} | {FormatFileSize(sizeVal)}"
@@ -19,25 +19,15 @@
         Dim line2 = ""
         If dstUtcTime.HasValue OrElse dstSize.HasValue Then
             Dim dstTsText = If(dstUtcTime.HasValue, dstUtcTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), "-")
-            Dim dstSizeVal = If(dstSize, 0)
-            line2 = $"{Space(len2 - 6)} dst| {dstTsText} | {FormatFileSize(dstSizeVal)} |"
+            Dim dstSizeVal = If(dstSize, 0L)
+            line2 = $"{Space(Math.Max(0, len2 - 6))} dst| {dstTsText} | {FormatFileSize(dstSizeVal)} |"
         End If
 
-        Dim prevColor As ConsoleColor = Console.ForegroundColor
-        Try
-            If PublicVars.UseDryRun Then
-                Console.ForegroundColor = ConsoleColor.Blue
-            Else
-                Console.ForegroundColor = ConsoleColor.White
-            End If
-            Console.WriteLine($"{line}")
-            If line2 <> "" Then
-                Console.ForegroundColor = ConsoleColor.Blue
-                Console.WriteLine($"{line2}")
-            End If
-        Finally
-            Console.ForegroundColor = prevColor
-        End Try
+        Dim col As ConsoleColor = If(PublicVars.UseDryRun, ConsoleColor.DarkCyan, ConsoleColor.White)
+        PrintColored(line, col)
+        If line2 <> "" Then
+            PrintColored(line2, ConsoleColor.Blue)
+        End If
 
         Return Not PublicVars.UseDryRun
     End Function
@@ -47,26 +37,14 @@
                           relativePath As String,
                           ex As Exception
                           )
-        Dim prevColor As ConsoleColor = Console.ForegroundColor
-        Try
-            Console.ForegroundColor = ConsoleColor.Red
-            Dim s = $"{GetTimestamp()} [{action}] ""{relativePath}"" -> ERROR: {ex.Message}"
-            Console.WriteLine(s)
-        Finally
-            Console.ForegroundColor = prevColor
-        End Try
+        Dim s = $"{GetTimestamp()} [{action}] ""{relativePath}"" -> ERROR: {ex.Message}"
+        PrintColored(s, ConsoleColor.Red)
 
         PublicVars.ErrorCount += 1
     End Sub
 
     Public Sub WriteInfo(line As String)
-        Dim prevColor As ConsoleColor = Console.ForegroundColor
-        Try
-            Console.ForegroundColor = ConsoleColor.Gray
-            Console.WriteLine($"{GetTimestamp()} {line}")
-        Finally
-            Console.ForegroundColor = prevColor
-        End Try
+        PrintColored($"{GetTimestamp()} {line}", ConsoleColor.Gray)
     End Sub
 
     Private Function FormatFileSize(size As Long) As String
@@ -93,5 +71,16 @@
     Private Function GetTimestamp() As String
         Return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
     End Function
+
+    Private ReadOnly _logGate As New Object()
+
+    Private Sub PrintColored(msg As String, col As ConsoleColor)
+        SyncLock _logGate
+            Dim saved = Console.ForegroundColor
+            Console.ForegroundColor = col
+            Console.WriteLine(msg)
+            Console.ForegroundColor = saved
+        End SyncLock
+    End Sub
 
 End Module
