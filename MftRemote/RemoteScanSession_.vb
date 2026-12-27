@@ -1,4 +1,5 @@
 ﻿Imports System.IO.Pipes
+Imports XMftMirror.MftDecode.LinearMftParser_Module
 
 Namespace MftRemote
 
@@ -9,20 +10,20 @@ Namespace MftRemote
         Private ReadOnly _cleanup As Action
         Private _disposed As Boolean
 
-        Public ReadOnly Property Items As Dictionary(Of ULong, MftDecode.MftItem_)
-        ''' <summary>
-        ''' UNC-Stamm für das Kopieren, z. B. "\\hase\XMftVss_...$\__Daten" oder "\\hase\C$\__Daten".
-        ''' </summary>
+        Public ReadOnly Property Items As Dictionary(Of ULong, MftItem_)
+        Public ReadOnly Property ShareName As String
         Public ReadOnly Property CopyRoot As String
 
         Friend Sub New(
                        pipe As NamedPipeClientStream,
-                       items As Dictionary(Of ULong, MftDecode.MftItem_),
+                       items As Dictionary(Of ULong, MftItem_),
+                       shareName As String,
                        copyRoot As String,
                        cleanup As Action)
 
             _pipe = pipe
             Me.Items = items
+            Me.ShareName = shareName
             Me.CopyRoot = copyRoot
             _cleanup = cleanup
         End Sub
@@ -35,7 +36,7 @@ Namespace MftRemote
 
             Try
                 If _pipe.IsConnected Then
-                    ' Abschluss-Signal an Remote-Dienst senden -> Share & Snapshot werden gelöscht
+                    ' Weckt pipe.ReadByte() auf dem Server -> Share & VSS-Snapshot werden entfernt
                     _pipe.WriteByte(1)
                     _pipe.Flush()
                 End If

@@ -2,7 +2,14 @@
 
     Friend Class PublicVars_
 
+        Public ReadOnly Property CopyReparsePoints As Boolean = True
+
+        Public Property DeltaAction As String
+        Public Property DeltaTotal As Long = 0
+        Public Property DeltaCurrent As Long = 0
+
         Public Property ErrorCount As Integer = 0
+
         Public Property UseDryRun As Boolean
         Public Property UseVerify As Boolean
         Public Property UseVSS As Boolean
