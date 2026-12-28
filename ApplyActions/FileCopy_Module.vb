@@ -32,8 +32,7 @@ Namespace ApplyActions
             Dim filesToCopy = deltas.
                 Where(Function(d) d.Action = MftDecode.ETreeDeltaAction.CopyNew OrElse
                                   d.Action = MftDecode.ETreeDeltaAction.CopyModified).
-                OrderBy(Function(d) d.SrcRecordIndex).
-                ToList()
+                OrderBy(Function(d) d.SrcRecordIndex)
 
             Dim copiedBySrcRecord As New Dictionary(Of ULong, String)()
             If unchangedBySrcRecord IsNot Nothing Then
@@ -45,9 +44,7 @@ Namespace ApplyActions
                 Next kvp
             End If
 
-            For Each item In filesToCopy
-                ItemFileCopy(srcRoot, dstRoot, copiedBySrcRecord, item)
-            Next item
+            ApplyForEach(items:=filesToCopy, applyAction:=Sub(item) ItemFileCopy(srcRoot, dstRoot, copiedBySrcRecord, item))
         End Sub
 
         Private Sub ItemFileCopy(
@@ -106,6 +103,7 @@ Namespace ApplyActions
                         copiedBySrcRecord(item.SrcRecordIndex) = dstPath
                     End If
                 End If
+
             Catch ex As Exception
                 WriteError(item.Action, item.RelativePath, ex)
             End Try

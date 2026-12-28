@@ -1,6 +1,4 @@
-﻿Imports System.Diagnostics
-
-Namespace ApplyActions
+﻿Namespace ApplyActions
 
     ''' <summary>
     ''' Renders and clears a single-line console progress bar (phase, block bar, percent,
@@ -75,7 +73,7 @@ Namespace ApplyActions
                 etaText = "00:00"
             End If
 
-            Dim prefix As String = $"[{phase,-6}] [{bar}] {percent,5:F1}% {mbPerSec,6:F1} MB/s ETA {etaText} "
+            Dim prefix As String = $"[{phase,-6}] [{bar}] {percent,5:F1}% | {mbPerSec,6:F1} MB/s | ETA {etaText} | "
 
             ' Keep a two-column margin so the terminal never triggers line wrapping on the final column.
             Dim maxWidth As Integer = 78
