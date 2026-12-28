@@ -106,7 +106,7 @@
                 End Try
             End If
 
-            Console.Write(vbCr & padded)
+            WriteColored(vbCr & padded, ConsoleColor.DarkGreen)
         End Sub
 
         ''' <summary>
