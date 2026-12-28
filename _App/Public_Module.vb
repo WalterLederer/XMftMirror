@@ -18,6 +18,7 @@ Friend Module Public_Module
 
         ''' <summary>Total item count in the currently executing delta phase.</summary>
         Public Property DeltaTotal As Long = 0L
+        Public Property DeltaInx As Long = 0L
 
         ''' <summary>Cumulative count of per-item errors logged during the current run.</summary>
         Public Property ErrorCount As Integer = 0

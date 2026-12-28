@@ -91,6 +91,7 @@ Namespace ApplyActions
                                 )
 
             Dim n = items.Count
+            PublicVars.DeltaInx += n
             If n > 0 Then
                 Dim oldTitle = Console.Title
                 Try
@@ -99,7 +100,7 @@ Namespace ApplyActions
                     For Each item In items
                         i += 1
                         With PublicVars
-                            Console.Title = $"{ .App} { .srcEp.CopyRoot} { .dstEp.CopyRoot} | [{action}] {i}/{n}/{ .DeltaTotal}"
+                            Console.Title = $"{ .App} { .srcEp.CopyRoot} { .dstEp.CopyRoot} | [{action}] {i}/{n} { .DeltaInx}/{ .DeltaTotal}"
                         End With
                         applyAction(item)
                     Next item
