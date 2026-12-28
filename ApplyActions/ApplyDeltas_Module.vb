@@ -90,10 +90,13 @@ Namespace ApplyActions
                                 applyAction As Action(Of TreeDeltaItem_)
                                 )
 
-            WriteInfo($"[{action}] Applying {items.Count()} items...")
-            For Each item In items
-                applyAction(item)
-            Next item
+            Dim n = items.Count
+            If n > 0 Then
+                WriteInfo($"[{action}] Applying {n} items...")
+                For Each item In items
+                    applyAction(item)
+                Next item
+            End If
         End Sub
 
     End Module
