@@ -92,10 +92,21 @@ Namespace ApplyActions
 
             Dim n = items.Count
             If n > 0 Then
-                WriteInfo($"[{action}] Applying {n} items...")
-                For Each item In items
-                    applyAction(item)
-                Next item
+                Dim oldTitle = Console.Title
+                Try
+                    WriteInfo($"[{action}] Applying {n} items...")
+                    Dim i = 0
+                    For Each item In items
+                        i += 1
+                        With PublicVars
+                            Console.Title = $"{ .App} { .srcEp.CopyRoot} { .dstEp.CopyRoot} | [{action}] {i}/{n}/{ .DeltaTotal}"
+                        End With
+                        applyAction(item)
+                    Next item
+
+                Finally
+                    Console.Title = oldTitle
+                End Try
             End If
         End Sub
 

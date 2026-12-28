@@ -10,17 +10,14 @@ Friend Module Public_Module
 
         Public ReadOnly App As String = "XMftMirror"
 
+        Public srcEp As MftRemote.MirrorEndpoint_ = Nothing
+        Public dstEp As MftRemote.MirrorEndpoint_ = Nothing
+
         ''' <summary>Controls whether NTFS junctions and symbolic links are replicated.</summary>
         Public Property CopyReparsePoints As Boolean = True
 
-        ''' <summary>Name of the currently executing delta phase (for progress reporting).</summary>
-        Public Property DeltaAction As String = String.Empty
-
         ''' <summary>Total item count in the currently executing delta phase.</summary>
         Public Property DeltaTotal As Long = 0L
-
-        ''' <summary>1-based index of the item currently being processed.</summary>
-        Public Property DeltaCurrent As Long = 0L
 
         ''' <summary>Cumulative count of per-item errors logged during the current run.</summary>
         Public Property ErrorCount As Integer = 0

@@ -57,34 +57,33 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
         Dim dstRaw As String = Nothing
         DecodeOptions(args, srcRaw, dstRaw)
 
-        Dim srcEp As MftRemote.MirrorEndpoint_ = Nothing
-        Dim dstEp As MftRemote.MirrorEndpoint_ = Nothing
         Dim parseError As String = Nothing
 
-        If Not MftRemote.TryParseEndpoint(srcRaw, srcEp, parseError) OrElse
-           Not MftRemote.TryParseEndpoint(dstRaw, dstEp, parseError) Then
+        If Not MftRemote.TryParseEndpoint(srcRaw, PublicVars.srcEp, parseError) OrElse
+           Not MftRemote.TryParseEndpoint(dstRaw, PublicVars.dstEp, parseError) Then
             Console.Error.WriteLine(parseError)
             Return 1
         End If
 
         ' Verify local source directories immediately; remote UNC shares are validated
         ' when the transient agent opens the volume or snapshot.
-        If Not srcEp.IsRemote AndAlso Not Directory.Exists(srcEp.CopyRoot) Then
-            Console.Error.WriteLine($"Source directory ""{srcEp.CopyRoot}"" does not exist.")
+        If Not PublicVars.srcEp.IsRemote AndAlso Not Directory.Exists(PublicVars.srcEp.CopyRoot) Then
+            Console.Error.WriteLine($"Source directory ""{PublicVars.srcEp.CopyRoot}"" does not exist.")
             Return 1
         End If
 
-        WriteInfo(
-                  $"{PublicVars.App.PadLeft(tab1TimingOutput)} ""{srcEp.CopyRoot}"" ""{dstEp.CopyRoot}""" &
-                      $"{If(PublicVars.UseVSS, $" /{_vss}", String.Empty)}")
+        WriteInfo($"{PublicVars.App.PadLeft(tab1TimingOutput)} ""{PublicVars.srcEp.CopyRoot}"" ""{PublicVars.dstEp.CopyRoot}""" &
+                  $"{If(PublicVars.UseVSS, $" /{_vss}", String.Empty)}")
 
         Try
-            If srcEp.IsRemote OrElse dstEp.IsRemote Then
-                MftRemoteProcess(srcEp, dstEp)
+            If PublicVars.srcEp.IsRemote OrElse PublicVars.dstEp.IsRemote Then
+                MftRemoteProcess(PublicVars.srcEp, PublicVars.dstEp)
+
             ElseIf PublicVars.UseVSS Then
-                MftMirrorVss(srcEp.CopyRoot, dstEp.CopyRoot)
+                MftMirrorVss(PublicVars.srcEp.CopyRoot, PublicVars.dstEp.CopyRoot)
+
             Else
-                MftMirror(srcEp.CopyRoot, dstEp.CopyRoot)
+                MftMirror(PublicVars.srcEp.CopyRoot, PublicVars.dstEp.CopyRoot)
             End If
 
         Catch ex As Exception
@@ -242,7 +241,8 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
         swCompare.Stop()
 
         Dim labelCompare As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
-        WriteInfo($"{labelCompare.PadLeft(tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({deltas.Count,10:N0} deltas)")
+        PublicVars.DeltaTotal = deltas.Count
+        WriteInfo($"{labelCompare.PadLeft(tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
 
         Dim swApply As Stopwatch = Stopwatch.StartNew()
         ApplyActions.ApplyDeltas(
@@ -253,7 +253,7 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
         swApply.Stop()
 
         Dim labelApply As String = $"{NameOf(ApplyActions.ApplyDeltas)}:"
-        WriteInfo($"{labelApply.PadLeft(tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({deltas.Count,10:N0} deltas)")
+        WriteInfo($"{labelApply.PadLeft(tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
     End Sub
 
     Public Sub ShowMftDecodeTiming(

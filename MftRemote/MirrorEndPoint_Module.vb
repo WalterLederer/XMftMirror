@@ -10,6 +10,7 @@ Namespace MftRemote
     Friend Module MirrorEndPoint_Module
 
         Friend Structure MirrorEndpoint_
+
             ''' <summary>True when targeting an administrative share on a remote host.</summary>
             Public IsRemote As Boolean
 
@@ -36,6 +37,7 @@ Namespace MftRemote
                     Return $"\\.\{DriveLetter}:"
                 End Get
             End Property
+
         End Structure
 
         ''' <summary>
