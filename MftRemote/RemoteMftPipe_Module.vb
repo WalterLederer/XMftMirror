@@ -65,9 +65,10 @@ Namespace MftRemote
                 Using hdrReader As New BinaryReader(pipe, Encoding.UTF8, leaveOpen:=True)
                     Dim status As Byte = hdrReader.ReadByte()
                     If status <> 0 Then
-                        Dim remoteErr As String = hdrReader.ReadString()
-                        Dim hint As String = GetRemoteTroubleshootingHint(host, remoteErr)
-                        Throw New InvalidOperationException($"Remote agent on '\\{host}' failed: {remoteErr}{Environment.NewLine}{hint}")
+                        Dim remoteErrorText = hdrReader.ReadString()
+                        Dim remoteError = hdrReader.ReadInt32()
+                        Dim hint = GetRemoteTroubleshootingHint(host:=host, errorText:=remoteErrorText, win32Code:=remoteError)
+                        Throw New InvalidOperationException($"Remote agent on '\\{host}' failed: {remoteErrorText}{Environment.NewLine}{hint}")
                     End If
 
                     shareName = hdrReader.ReadString()
@@ -98,7 +99,13 @@ Namespace MftRemote
             End Try
         End Function
 
-        Public Function GetRemoteTroubleshootingHint(host As String, errorText As String, Optional win32Code As Integer = 0) As String
+        Public Function GetRemoteTroubleshootingHint(
+                                                     host As String,
+                                                     errorText As String,
+                                                     win32Code As Integer
+                                                     ) As String
+
+            win32Code = win32Code And &HFFFF
             Dim msg As String = If(errorText, String.Empty)
 
             If win32Code = 5 OrElse msg.Contains("Access is denied", StringComparison.OrdinalIgnoreCase) Then
@@ -140,14 +147,14 @@ Namespace MftRemote
                        "(System / Application) for service startup errors."
             End If
 
-            Return $"Check '\\{host}\ADMIN$\Temp\XMftMirrorAgent.log' for details."
+            Return $"Check '{_agentLogPath}' for details."
         End Function
 
         Public Function ReadRemoteAgentLogTail(host As String) As String
             Try
                 Dim uncLog As String = $"\\{host}\ADMIN$\Temp\XMftMirrorAgent.log"
                 If File.Exists(uncLog) Then
-                    Dim lines As String() = File.ReadAllLines(uncLog, Encoding.UTF8)
+                    Dim lines = File.ReadAllLines(uncLog, Encoding.UTF8)
                     Return String.Join(Environment.NewLine, lines.Skip(Math.Max(0, lines.Length - 10)))
                 End If
             Catch
@@ -241,7 +248,7 @@ Namespace MftRemote
                     End If
 
                 Catch ex As Exception
-                    Dim details As String = $"{ex.GetType().Name}: {ex.Message}"
+                    Dim details = $"{ex.GetType().Name}: {ex.Message}"
                     WriteAgentLog(details)
 
                     ' Best-effort error frame back to the calling client.
@@ -249,6 +256,7 @@ Namespace MftRemote
                         Using errWriter As New BinaryWriter(pipe, Encoding.UTF8, leaveOpen:=True)
                             errWriter.Write(CByte(1))
                             errWriter.Write(details)
+                            errWriter.Write(ex.HResult)
                             errWriter.Flush()
                         End Using
                         pipe.WaitForPipeDrain()
@@ -262,10 +270,10 @@ Namespace MftRemote
             End Using
         End Sub
 
-        Private ReadOnly _agentLogPath As String = Path.Combine(
-                                                                Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-                                                                "Temp",
-                                                                "XMftMirrorAgent.log")
+        Friend ReadOnly _agentLogPath As String = Path.Combine(
+                                                               Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                                                               "Temp",
+                                                               "XMftMirrorAgent.log")
 
         Public Sub WriteAgentLog(message As String)
             Try

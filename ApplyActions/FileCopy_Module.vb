@@ -108,6 +108,22 @@ Namespace ApplyActions
                     End If
                 End If
 
+            Catch ex As IOException
+                ' Prüfe im Catch-Block von ItemFileCopy (in ApplyActions/FileCopy_Module.vb) die unteren 16 Bits von ex.HResult
+                ' auf die beiden Windows-Sharing-/Lock-Fehlercodes 32 (ERROR_SHARING_VIOLATION) und 33 (ERROR_LOCK_VIOLATION).
+                ' Trifft einer davon zu und ist /VSS noch nicht aktiv (Not PublicVars.UseVSS), hängst du direkt den Hinweis auf /VSS an die Fehlermeldung an.
+                Const ERROR_SHARING_VIOLATION As Integer = 32
+                Const ERROR_LOCK_VIOLATION As Integer = 33
+                Dim win32Code As Integer = ex.HResult And &HFFFF
+                If (win32Code = ERROR_SHARING_VIOLATION OrElse win32Code = ERROR_LOCK_VIOLATION) AndAlso Not PublicVars.UseVSS Then
+                    Dim withHint As New IOException(
+                                                    $"{ex.Message} Hint: The file is in use by another process — re-run with /VSS to copy from a Volume Shadow Copy snapshot.",
+                                                    ex)
+                    WriteError(item.Action, item.RelativePath, withHint)
+                Else
+                    WriteError(item.Action, item.RelativePath, ex)
+                End If
+
             Catch ex As Exception
                 WriteError(item.Action, item.RelativePath, ex)
             End Try

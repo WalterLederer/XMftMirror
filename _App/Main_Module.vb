@@ -1,6 +1,4 @@
-﻿Imports System.Diagnostics
-Imports System.IO
-Imports System.Threading.Tasks
+﻿Imports System.Security.Principal
 
 ''' <summary>
 ''' Application entry point and orchestration module for local and remote NTFS $MFT mirroring.
@@ -35,6 +33,19 @@ Friend Module Main_Module
             End If
         End If
 
+        ' Fail fast with exit code 2 when launched without Administrator elevation.
+        If Not IsRunningAsAdministrator() Then
+            Dim savedColor As ConsoleColor = Console.ForegroundColor
+            Try
+                Console.ForegroundColor = ConsoleColor.Red
+                Console.Error.WriteLine($"Error: {PublicVars.App} requires Administrator privileges.")
+                Console.Error.WriteLine("Hint: Open Command Prompt, PowerShell, or Windows Terminal via 'Run as administrator' and re-run the command.")
+            Finally
+                Console.ForegroundColor = savedColor
+            End Try
+            Return 2
+        End If
+
         If args Is Nothing OrElse args.Length < 2 Then
             Console.Error.WriteLine($"
 Usage: {PublicVars.App} <src> <dst> [/{_vss}] [/{_dryRun}] [/{_verify}] [/{_noParallel}]
@@ -67,7 +78,7 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
 
         ' Verify local source directories immediately; remote UNC shares are validated
         ' when the transient agent opens the volume or snapshot.
-        If Not PublicVars.srcEp.IsRemote AndAlso Not Directory.Exists(PublicVars.srcEp.CopyRoot) Then
+        If Not PublicVars.srcEp.IsRemote AndAlso Not IO.Directory.Exists(PublicVars.srcEp.CopyRoot) Then
             Console.Error.WriteLine($"Source directory ""{PublicVars.srcEp.CopyRoot}"" does not exist.")
             Return 1
         End If
@@ -103,6 +114,17 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
         End If
 
         Return 0
+    End Function
+
+    ''' <summary>
+    ''' Returns True when the current process token belongs to the local Administrators group
+    ''' (elevated under UAC or running as LocalSystem).
+    ''' </summary>
+    Private Function IsRunningAsAdministrator() As Boolean
+        Using identity As WindowsIdentity = WindowsIdentity.GetCurrent()
+            Dim principal As New WindowsPrincipal(identity)
+            Return principal.IsInRole(WindowsBuiltInRole.Administrator)
+        End Using
     End Function
 
     Private Function GetOptionI(args() As String, i As Integer) As String
@@ -158,8 +180,8 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
             Return trimmed.TrimEnd("\"c)
         End If
 
-        Dim full As String = Path.GetFullPath(trimmed)
-        Dim root As String = Path.GetPathRoot(full)
+        Dim full As String = IO.Path.GetFullPath(trimmed)
+        Dim root As String = IO.Path.GetPathRoot(full)
         If String.Equals(full, root, StringComparison.OrdinalIgnoreCase) Then
             Return root
         End If
@@ -180,7 +202,7 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
     End Sub
 
     Private Function GetSub(s As String) As String
-        Dim sRoot As String = Path.GetPathRoot(s)
+        Dim sRoot As String = IO.Path.GetPathRoot(s)
         If String.IsNullOrEmpty(sRoot) OrElse s.Length <= sRoot.Length Then
             Return String.Empty
         End If

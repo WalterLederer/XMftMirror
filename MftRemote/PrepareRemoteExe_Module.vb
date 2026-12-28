@@ -96,13 +96,23 @@ Namespace MftRemote
             Dim localExeOnRemote As String = Nothing
 
             If TryResolveShareExe(host, shareName, exeFilename, localExeOnRemote) Then
+                ' use shareName and localExeOnRemote as-is, no copy needed
                 remoteUncTempDir = Nothing
                 remoteLocalCmd = $"""{localExeOnRemote}"" --agent"
                 Return True
             End If
 
+            ' COPY the entire application folder into ADMIN$\Temp\XMftMirror on the remote host.
             remoteUncTempDir = $"\\{host}\ADMIN$\Temp\{shareName}"
-            remoteLocalCmd = $"""%SystemRoot%\Temp\{shareName}\{exeFilename}"" --agent"
+            ' remoteLocalCmd = $"""%SystemRoot%\Temp\{shareName}\{exeFilename}"" --agent"
+
+            Dim adminPtr As IntPtr = IntPtr.Zero
+            If NetShareGetInfo($"\\{host}", "ADMIN$", 2, adminPtr) <> 0 OrElse adminPtr = IntPtr.Zero Then
+                Throw New InvalidOperationException($"Failed to query ADMIN$ share path on '\\{host}'.")
+            End If
+            Dim adminDir As String = Marshal.PtrToStructure(Of SHARE_INFO_2_)(adminPtr).shi2_path.TrimEnd("\"c)
+            Dim ret = NetApiBufferFree(adminPtr)
+            remoteLocalCmd = $"""{Path.Combine(adminDir, "Temp", shareName, exeFilename)}"" --agent"
 
             Dim srcDir As String = Path.GetDirectoryName(localExe)
             If String.IsNullOrEmpty(srcDir) Then
