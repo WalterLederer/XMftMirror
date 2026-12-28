@@ -24,9 +24,9 @@
         End If
 
         Dim col As ConsoleColor = If(PublicVars.UseDryRun, ConsoleColor.DarkCyan, ConsoleColor.White)
-        WriteColored(line, col)
+        WriteLineColored(line, col)
         If line2 <> "" Then
-            WriteColored(line2, ConsoleColor.Blue)
+            WriteLineColored(line2, ConsoleColor.Blue)
         End If
 
         Return Not PublicVars.UseDryRun
@@ -38,13 +38,13 @@
                           ex As Exception
                           )
         Dim s = $"{GetTimestamp()} [{action}] ""{relativePath}"" -> ERROR: {ex.Message}"
-        WriteColored(s, ConsoleColor.Red)
+        WriteLineColored(s, ConsoleColor.Red)
 
         PublicVars.ErrorCount += 1
     End Sub
 
     Public Sub WriteInfo(line As String)
-        WriteColored($"{GetTimestamp()} {line}", ConsoleColor.Gray)
+        WriteLineColored($"{GetTimestamp()} {line}", ConsoleColor.Gray)
     End Sub
 
     Private Function FormatFileSize(size As Long) As String
@@ -74,11 +74,20 @@
 
     Private ReadOnly _logGate As New Object()
 
-    Friend Sub WriteColored(msg As String, col As ConsoleColor)
+    Friend Sub WriteLineColored(msg As String, col As ConsoleColor)
         SyncLock _logGate
             Dim saved = Console.ForegroundColor
             Console.ForegroundColor = col
             Console.WriteLine(msg)
+            Console.ForegroundColor = saved
+        End SyncLock
+    End Sub
+
+    Friend Sub WriteColored(msg As String, col As ConsoleColor)
+        SyncLock _logGate
+            Dim saved = Console.ForegroundColor
+            Console.ForegroundColor = col
+            Console.Write(msg)
             Console.ForegroundColor = saved
         End SyncLock
     End Sub
