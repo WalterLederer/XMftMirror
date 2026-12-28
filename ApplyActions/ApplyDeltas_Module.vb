@@ -100,7 +100,7 @@ Namespace ApplyActions
                     For Each item In items
                         i += 1
                         With PublicVars
-                            Console.Title = $"{ .App} { .srcEp.CopyRoot} { .dstEp.CopyRoot} | [{action}] {i}/{n} { .DeltaInx}/{ .DeltaTotal}"
+                            Console.Title = $"{ .App} { .srcEp.CopyRoot} { .dstEp.CopyRoot} | {action}:{i}/{n} | Total:{ .DeltaInx}/{ .DeltaTotal}"
                         End With
                         applyAction(item)
                     Next item
