@@ -18,7 +18,11 @@ Namespace ApplyActions
                                         )
 
             Dim dirsToCreate = deltas.Where(Function(d) d.Action = MftDecode.ETreeDeltaAction.CreateDir)
-            ApplyForEach(items:=dirsToCreate, applyAction:=Sub(item) ItemDirCreate(srcRoot, dstRoot, item))
+            ApplyForEach(
+                         Action:=MftDecode.ETreeDeltaAction.CreateDir,
+                         items:=dirsToCreate,
+                         applyAction:=Sub(item) ItemDirCreate(srcRoot, dstRoot, item)
+                         )
         End Sub
 
         ''' <summary>

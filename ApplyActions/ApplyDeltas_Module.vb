@@ -85,9 +85,12 @@ Namespace ApplyActions
         End Function
 
         Friend Sub ApplyForEach(
+                                action As ETreeDeltaAction,
                                 items As IEnumerable(Of TreeDeltaItem_),
                                 applyAction As Action(Of TreeDeltaItem_)
                                 )
+
+            WriteInfo($"[{action}] Applying {items.Count()} items...")
             For Each item In items
                 applyAction(item)
             Next item
