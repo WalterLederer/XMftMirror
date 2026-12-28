@@ -83,14 +83,14 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
             Return 1
         End If
 
-        WriteInfo($"{PublicVars.App.PadLeft(tab1TimingOutput)} ""{PublicVars.srcEp.CopyRoot}"" ""{PublicVars.dstEp.CopyRoot}""" &
-                  $"{If(PublicVars.UseVSS, $" /{_vss}", String.Empty)}")
+        ConsoleOutput.WriteInfo($"{PublicVars.App.PadLeft(tab1TimingOutput)} ""{PublicVars.srcEp.CopyRoot}"" ""{PublicVars.dstEp.CopyRoot}""" &
+                                $"{If(PublicVars.UseVSS, $" /{_vss}", String.Empty)}")
 
         If PublicVars.srcEp.IsRemote Then
-            WriteInfo($"Source is remote: \\{PublicVars.srcEp.ServerName}\{PublicVars.srcEp.DriveLetter}$")
+            ConsoleOutput.WriteInfo($"Source is remote: \\{PublicVars.srcEp.ServerName}\{PublicVars.srcEp.DriveLetter}$")
         End If
         If PublicVars.dstEp.IsRemote Then
-            WriteInfo($"Destination is remote: \\{PublicVars.dstEp.ServerName}\{PublicVars.dstEp.DriveLetter}$")
+            ConsoleOutput.WriteInfo($"Destination is remote: \\{PublicVars.dstEp.ServerName}\{PublicVars.dstEp.DriveLetter}$")
         End If
 
         Try
@@ -271,7 +271,7 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
 
         Dim labelCompare As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
         PublicVars.DeltaTotal = deltas.Count
-        WriteInfo($"{labelCompare.PadLeft(tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
+        ConsoleOutput.WriteInfo($"{labelCompare.PadLeft(tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
 
         Dim swApply As Stopwatch = Stopwatch.StartNew()
         ApplyActions.ApplyDeltas(
@@ -282,7 +282,7 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
         swApply.Stop()
 
         Dim labelApply As String = $"{NameOf(ApplyActions.ApplyDeltas)}:"
-        WriteInfo($"{labelApply.PadLeft(tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
+        ConsoleOutput.WriteInfo($"{labelApply.PadLeft(tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
     End Sub
 
     Public Sub ShowMftDecodeTiming(
@@ -302,10 +302,10 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
         Dim labelReadDst = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} Dst:"
         Dim labelReadAll = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} S+D:"
 
-        WriteInfo($"{labelReadSrc.PadLeft(tab1TimingOutput)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItemsCount,10:N0} {srcRemoteID}entries) ""{NormalizeDriveOrPath(sSrc)}""")
-        WriteInfo($"{labelReadDst.PadLeft(tab1TimingOutput)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItemsCount,10:N0} {dstRemoteID}entries) ""{NormalizeDriveOrPath(dstDrive)}""")
+        ConsoleOutput.WriteInfo($"{labelReadSrc.PadLeft(tab1TimingOutput)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItemsCount,10:N0} {srcRemoteID}entries) ""{NormalizeDriveOrPath(sSrc)}""")
+        ConsoleOutput.WriteInfo($"{labelReadDst.PadLeft(tab1TimingOutput)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItemsCount,10:N0} {dstRemoteID}entries) ""{NormalizeDriveOrPath(dstDrive)}""")
         If Not PublicVars.UseNoParallel Then
-            WriteInfo($"{labelReadAll.PadLeft(tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
+            ConsoleOutput.WriteInfo($"{labelReadAll.PadLeft(tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
         End If
     End Sub
 

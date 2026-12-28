@@ -1,4 +1,4 @@
-﻿Namespace ApplyActions
+﻿Namespace ConsoleOutput
 
     ''' <summary>
     ''' Renders and clears a single-line console progress bar (phase, block bar, percent,

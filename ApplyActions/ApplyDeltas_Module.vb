@@ -94,13 +94,11 @@ Namespace ApplyActions
             If n > 0 Then
                 Dim oldTitle = Console.Title
                 Try
-                    WriteInfo($"[{action}] Applying {n} items...")
+                    ConsoleOutput.WriteInfo($"[{action}] Applying {n} items...")
                     Dim i = 0
                     For Each item In items
                         i += 1
-                        With PublicVars
-                            Console.Title = $"{ .App} { .srcEp.CopyRoot} { .dstEp.CopyRoot} | {action}:{i}/{n} | Total:{ .DeltaInx + i}/{ .DeltaTotal}"
-                        End With
+                        ConsoleOutput.UpdateConsoleTitle(action, n, i)
                         applyAction(item)
                     Next item
 

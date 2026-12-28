@@ -79,7 +79,7 @@ Friend Module MainRemote_Module
             swCompare.Stop()
 
             Dim labelCompare = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
-            WriteInfo($"{labelCompare.PadLeft(tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
+            ConsoleOutput.WriteInfo($"{labelCompare.PadLeft(tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
 
             ' Resolve the effective copy source:
             ' 1. Remote source with/without VSS -> remote session CopyRoot (\\server\XMftVss_...$ or \\server\X$)
@@ -106,7 +106,7 @@ Friend Module MainRemote_Module
             swApply.Stop()
 
             Dim labelApply = $"{NameOf(ApplyActions.ApplyDeltas)}:"
-            WriteInfo($"{labelApply.PadLeft(tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
+            ConsoleOutput.WriteInfo($"{labelApply.PadLeft(tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
 
         Finally
             ' Tear down remote sessions and any local source VSS snapshot only after ApplyDeltas finishes.

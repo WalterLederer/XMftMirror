@@ -44,14 +44,15 @@ Namespace ApplyActions
                                      CType(Nothing, Date?))
 
                 ' WriteAction returns False when dry-run mode is enabled.
-                If WriteAction(item.Action, item.RelativePath, ts, Nothing) Then
+                If ConsoleOutput.WriteAction(item.Action, item.RelativePath, ts, Nothing) Then
                     Directory.CreateDirectory(dstPath)
                     If ts.HasValue Then
                         Directory.SetLastWriteTimeUtc(dstPath, ts.Value)
                     End If
                 End If
+
             Catch ex As Exception
-                WriteError(item.Action, item.RelativePath, ex)
+                ConsoleOutput.WriteError(item.Action, item.RelativePath, ex)
             End Try
         End Sub
 
