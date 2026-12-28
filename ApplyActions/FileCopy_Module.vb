@@ -169,24 +169,13 @@ Namespace ApplyActions
                            hasher As SHA256,
                            ByRef progressRow As Integer
                            )
-            Using srcStream As New FileStream(
-                                              srcPath,
-                                              FileMode.Open,
-                                              FileAccess.Read,
-                                              FileShare.ReadWrite,
-                                              bufferSize,
-                                              FileOptions.SequentialScan)
+
+            Using srcStream As New FileStream(srcPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize, FileOptions.SequentialScan)
 
                 Dim totalBytes As Long = srcStream.Length
                 Dim copiedBytes As Long = 0L
 
-                Using dstStream As New FileStream(
-                                                  dstPath,
-                                                  FileMode.Create,
-                                                  FileAccess.Write,
-                                                  FileShare.None,
-                                                  bufferSize,
-                                                  FileOptions.WriteThrough Or FileOptions.SequentialScan)
+                Using dstStream As New FileStream(dstPath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize, FileOptions.WriteThrough Or FileOptions.SequentialScan)
 
                     While True
                         Dim read As Integer = srcStream.Read(buffer, 0, buffer.Length)
@@ -199,8 +188,7 @@ Namespace ApplyActions
                         dstStream.Write(buffer, 0, read)
                         copiedBytes += read
 
-                        UpdateProgressIfSlow(
-                                             "Copy", label, copiedBytes, totalBytes,
+                        UpdateProgressIfSlow("Copy", label, copiedBytes, totalBytes,
                                              totalSw:=sw, phaseSw:=phaseSw,
                                              lastUpdateMs, progressShown, lastLineLength,
                                              progressRow:=progressRow)
@@ -241,6 +229,7 @@ Namespace ApplyActions
                                                      FileShare.Read,
                                                      bufferSize,
                                                      FileOptions.SequentialScan)
+
                     Dim totalVerifyBytes As Long = verifyStream.Length
                     Dim verifiedBytes As Long = 0L
                     While True
