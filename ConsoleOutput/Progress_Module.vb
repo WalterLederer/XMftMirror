@@ -7,8 +7,6 @@
     ''' </summary>
     Friend Module Progress_Module
 
-        Private Const _progressColor As ConsoleColor = ConsoleColor.DarkGreen
-
         ''' <summary>
         ''' Renders a single-line console progress bar (phase, block bar, percent, throughput
         ''' in MB/s, ETA, and left-truncated path) for transfers lasting longer than one second.
@@ -104,16 +102,17 @@
             End If
             lastLineLength = text.Length
 
+            Dim progressColor As ConsoleColor = If(PublicVars.ErrorCount > 0, ConsoleColor.Red, ConsoleColor.DarkGreen)
             If progressRow >= 0 Then
                 Try
                     Console.SetCursorPosition(0, progressRow)
-                    WriteColored(padded, _progressColor)
+                    WriteColored(padded, progressColor)
                     Return
                 Catch
                 End Try
             End If
 
-            WriteLineColored(vbCr & padded, _progressColor)
+            WriteLineColored(vbCr & padded, progressColor)
         End Sub
 
         ''' <summary>

@@ -13,6 +13,7 @@ Friend Module Main_Module
     Private Const _agent As String = "AGENT"
     Private Const _noParallel As String = "NOPARALLEL"
     Private Const _compare As String = "COMPARE"
+    Private Const _noMft As String = "NOMFT"
 
     ''' <summary>
     ''' Parses CLI arguments, handles one-shot remote agent startup (--agent), validates
@@ -34,22 +35,9 @@ Friend Module Main_Module
             End If
         End If
 
-        ' Fail fast with exit code 2 when launched without Administrator elevation.
-        If Not IsRunningAsAdministrator() Then
-            Dim savedColor As ConsoleColor = Console.ForegroundColor
-            Try
-                Console.ForegroundColor = ConsoleColor.Red
-                Console.Error.WriteLine($"Error: {PublicVars.App} requires Administrator privileges.")
-                Console.Error.WriteLine("Hint: Open Command Prompt, PowerShell, or Windows Terminal via 'Run as administrator' and re-run the command.")
-            Finally
-                Console.ForegroundColor = savedColor
-            End Try
-            Return 2
-        End If
-
         If args Is Nothing OrElse args.Length < 2 Then
             Console.Error.WriteLine($"
-Usage: {PublicVars.App} <src> <dst> [/{_vss}] [/{_dryRun}] [/{_verify}] [/{_noParallel}] [/{_compare}]
+Usage: {PublicVars.App} <src> <dst> [/{_vss}] [/{_dryRun}] [/{_verify}] [/{_noParallel}] [/{_noMft}] [/{_compare}]
 
 ADMIN RIGHTS REQUIRED: {PublicVars.App} must be run as Administrator to read the source drive's MFT.
 
@@ -57,6 +45,7 @@ ADMIN RIGHTS REQUIRED: {PublicVars.App} must be run as Administrator to read the
     /{_dryRun}     Show what would be done, but do not actually copy or delete files.
     /{_verify}     Verify copied files by comparing their contents (slower, but safer).
     /{_noParallel} Do not read source and destination MFTs in parallel (useful for debugging).
+    /{_noMft}      Skip reading the $MFT tables and compare files by path and content only (slower, but works on non-NTFS volumes).
     /{_compare}    Compare source and destination files without making changes (includes content comparison).
 
     /{_agent}      INTERNAL USE ONLY: Service/agent mode for remote MFT scanning.
@@ -83,6 +72,21 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
         If Not PublicVars.srcEp.IsRemote AndAlso Not IO.Directory.Exists(PublicVars.srcEp.CopyRoot) Then
             Console.Error.WriteLine($"Source directory ""{PublicVars.srcEp.CopyRoot}"" does not exist.")
             Return 1
+        End If
+
+        ' Fail fast with exit code 2 when launched without Administrator elevation.
+        If Not IsRunningAsAdministrator() Then
+            If Not PublicVars.UseNoMft OrElse PublicVars.UseVSS Then
+                Dim savedColor = Console.ForegroundColor
+                Try
+                    Console.ForegroundColor = ConsoleColor.Red
+                    Console.Error.WriteLine($"Error: {PublicVars.App} requires Administrator privileges.")
+                    Console.Error.WriteLine("Hint: Open Command Prompt, PowerShell, or Windows Terminal via 'Run as administrator' and re-run the command.")
+                Finally
+                    Console.ForegroundColor = savedColor
+                End Try
+                Return 2
+            End If
         End If
 
         ConsoleOutput.WriteInfo($"{PublicVars.App.PadLeft(tab1TimingOutput)} ""{PublicVars.srcEp.CopyRoot}"" ""{PublicVars.dstEp.CopyRoot}""" &
@@ -168,6 +172,8 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
                     PublicVars.UseNoParallel = True
                 Case _compare
                     PublicVars.UseCompareContent = True
+                Case _noMft
+                    PublicVars.UseNoMft = True
             End Select
         Next i
     End Sub
@@ -254,9 +260,15 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
 
         Dim swSrcAndDst As Stopwatch = Stopwatch.StartNew()
         If PublicVars.UseNoParallel Then
-            GetItemsSerial(sSrc, dstDrive, srcItems, dstItems, swSrc, swDst)
+            GetItemsSerial(sSrc, dstDrive, snapshotSrcRoot, sDst,
+                           srcSub:=srcSub, dstSub:=dstSub,
+                           srcItems:=srcItems, dstItems:=dstItems,
+                           swSrc:=swSrc, swDst:=swDst)
         Else
-            GetItemsParallel(sSrc, dstDrive, srcItems, dstItems, swSrc, swDst)
+            GetItemsParallel(sSrc, dstDrive, snapshotSrcRoot, sDst,
+                             srcSub:=srcSub, dstSub:=dstSub,
+                             srcItems:=srcItems, dstItems:=dstItems,
+                             swSrc:=swSrc, swDst:=swDst)
         End If
         swSrcAndDst.Stop()
 
@@ -315,26 +327,45 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
         End If
     End Sub
 
+    Private Function ReadEndpointItems(
+                                       volumeOrSnapshot As String,
+                                       folderRoot As String,
+                                       subFolder As String
+                                       ) As Dictionary(Of ULong, MftDecode.LinearMftParser_Module.MftItem_)
+        If PublicVars.UseNoMft Then
+            Return MftDecode.DirectoryTreeReader_Module.ReadDirectoryTree(folderRoot, subFolder)
+        End If
+        Return MftDecode.LinearMftParser_Module.ReadMft(volumeOrSnapshot)
+    End Function
+
     Private Sub GetItemsSerial(
                                sSrc As String,
                                dstDrive As String,
+                               snapshotSrcRoot As String,
+                               sDst As String,
+                               srcSub As String,
+                               dstSub As String,
                                ByRef srcItems As Dictionary(Of ULong, MftDecode.MftItem_),
                                ByRef dstItems As Dictionary(Of ULong, MftDecode.MftItem_),
                                swSrc As Stopwatch,
                                swDst As Stopwatch
                                )
-        ' Pass the raw volume or VSS device object path (not the subfolder path) to ReadMft.
         swSrc.Start()
-        srcItems = MftDecode.LinearMftParser_Module.ReadMft(sSrc)
+        srcItems = ReadEndpointItems(sSrc, snapshotSrcRoot, srcSub)
         swSrc.Stop()
+
         swDst.Start()
-        dstItems = MftDecode.LinearMftParser_Module.ReadMft(dstDrive)
+        dstItems = ReadEndpointItems(dstDrive, sDst, dstSub)
         swDst.Stop()
     End Sub
 
     Private Sub GetItemsParallel(
                                  sSrc As String,
                                  dstDrive As String,
+                                 snapshotSrcRoot As String,
+                                 sDst As String,
+                                 srcSub As String,
+                                 dstSub As String,
                                  ByRef srcItems As Dictionary(Of ULong, MftDecode.MftItem_),
                                  ByRef dstItems As Dictionary(Of ULong, MftDecode.MftItem_),
                                  swSrc As Stopwatch,
@@ -343,18 +374,21 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
         Dim srcTask = Task.Run(
                                Function()
                                    swSrc.Start()
-                                   Dim items = MftDecode.LinearMftParser_Module.ReadMft(sSrc)
+                                   Dim items = ReadEndpointItems(sSrc, snapshotSrcRoot, srcSub)
                                    swSrc.Stop()
                                    Return items
                                End Function)
+
         Dim dstTask = Task.Run(
                                Function()
                                    swDst.Start()
-                                   Dim items = MftDecode.LinearMftParser_Module.ReadMft(dstDrive)
+                                   Dim items = ReadEndpointItems(dstDrive, sDst, dstSub)
                                    swDst.Stop()
                                    Return items
                                End Function)
+
         Task.WhenAll(srcTask, dstTask).GetAwaiter().GetResult()
+
         srcItems = srcTask.Result
         dstItems = dstTask.Result
     End Sub

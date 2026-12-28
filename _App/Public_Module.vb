@@ -29,6 +29,7 @@ Friend Module Public_Module
         Public Property UseVSS As Boolean
         Public Property UseNoParallel As Boolean
         Public Property UseCompareContent As Boolean
+        Public Property UseNoMft As Boolean
 
 
         ''' <summary>Remote agent and named-pipe options.</summary>
