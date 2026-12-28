@@ -3,27 +3,24 @@ Imports System.Runtime.InteropServices
 
 Namespace VolumeShadowCopyService
 
-    ' Mit NetShareAdd und NetShareDel aus netapi32.dll (auf SHARE_INFO_502, damit der Share über einen SECURITY_DESCRIPTOR
-    ' ausschließlich für Administratoren/SYSTEM lesbar ist) legt der Remote-Dienst auf hase bei Bedarf einen ClientAccessible-VSS-Snapshot an,
-    ' gibt ihn als versteckten Read-Only-Share (XMftVss_<guid>$) frei und räumt Share und Snapshot erst dann wieder ab,
-    ' wenn dein lokales ApplyDeltas mit dem Kopieren fertig ist.
-    ' Dafür bleibt die Named Pipe (\\hase\pipe\<pipeName>) während des gesamten Kopierlaufs offen:
-    ' Sobald der Client nach ApplyDeltas ein einzelnes Byte (1) als Abschluss-Signal schickt (oder die Pipe schließt),
-    ' löscht der Dienst den Share und gibt den VssSnapshotScope frei.
-    '
-    ' Versteckter SMB-Share auf den Snapshot (RemoteVssShare.vb)
-
+    ''' <summary>
+    ''' Creates a local ClientAccessible VSS snapshot on a remote host and exposes its
+    ''' root directory as a hidden, administrator/SYSTEM-only read-only SMB share
+    ''' (XMftVss_&lt;guid&gt;$) using NetShareAdd (SHARE_INFO_502). The share and snapshot
+    ''' remain alive while the named-pipe session stays open and are torn down in order
+    ''' once the client finishes applying deltas.
+    ''' </summary>
     Public NotInheritable Class RemoteVssShare_
         Implements IDisposable
 
-        Private Const STYPE_DISKTREE As UInteger = 0UI
+        Private Const _STYPE_DISKTREE As UInteger = 0UI
         Private Const _ACCESS_READ As UInteger = &H1UI
         Private Const _SHI502_FLAGS_NONE As UInteger = 0UI
-        Private Const _NERR_Success As Integer = 0
+        Private Const _nERR_Success As Integer = 0
         Private Const _SDDL_REVISION_1 As UInteger = 1UI
 
-        ' Nur Builtin-Administratoren (BA) und LocalSystem (SY) dürfen lesen
-        Private Const _AdminReadOnlySddl As String = "D:(A;;GRGX;;;BA)(A;;GA;;;SY)"
+        ' Grant read/execute to Builtin Administrators (BA) and full control to LocalSystem (SY) only.
+        Private Const _adminReadOnlySddl As String = "D:(A;;GRGX;;;BA)(A;;GA;;;SY)"
 
         <StructLayout(LayoutKind.Sequential, CharSet:=CharSet.Unicode)>
         Private Structure SHARE_INFO_502_
@@ -44,14 +41,16 @@ Namespace VolumeShadowCopyService
                                             servername As String,
                                             level As Integer,
                                             ByRef buf As SHARE_INFO_502_,
-                                            ByRef parm_err As UInteger) As Integer
+                                            ByRef parm_err As UInteger
+                                            ) As Integer
         End Function
 
         <DllImport("netapi32.dll", CharSet:=CharSet.Unicode)>
         Private Shared Function NetShareDel(
                                             servername As String,
                                             netname As String,
-                                            reserved As Integer) As Integer
+                                            reserved As Integer
+                                            ) As Integer
         End Function
 
         <DllImport("advapi32.dll", CharSet:=CharSet.Unicode, SetLastError:=True)>
@@ -59,7 +58,8 @@ Namespace VolumeShadowCopyService
                                                                                      StringSecurityDescriptor As String,
                                                                                      StringSDRevision As UInteger,
                                                                                      ByRef SecurityDescriptor As IntPtr,
-                                                                                     ByRef SecurityDescriptorSize As UInteger) As Boolean
+                                                                                     ByRef SecurityDescriptorSize As UInteger
+                                                                                     ) As Boolean
         End Function
 
         <DllImport("kernel32.dll", SetLastError:=True)>
@@ -69,8 +69,10 @@ Namespace VolumeShadowCopyService
         Private ReadOnly _snapshot As VssSnapshotScope_
         Private _disposed As Boolean
 
+        ''' <summary>Hidden administrative share name created for the snapshot (ends with "$").</summary>
         Public ReadOnly Property ShareName As String
 
+        ''' <summary>Underlying VSS device object path (without trailing backslash).</summary>
         Public ReadOnly Property SnapshotDeviceObject As String
             Get
                 Return _snapshot.DeviceObject
@@ -83,31 +85,34 @@ Namespace VolumeShadowCopyService
         End Sub
 
         ''' <summary>
-        ''' Legt lokal auf dem Remote-PC einen VSS-Snapshot an und gibt dessen Root
-        ''' als versteckten, admin-beschränkten Read-Only-Share frei.
+        ''' Creates a ClientAccessible VSS snapshot for the given drive letter and publishes
+        ''' its root as a hidden, admin-restricted read-only SMB share.
         ''' </summary>
         Public Shared Function Create(driveLetter As Char) As RemoteVssShare_
-            Dim snap = VssSnapshotScope_.Create(driveLetter)
+            Dim snap As VssSnapshotScope_ = VssSnapshotScope_.Create(driveLetter)
             Dim netName As String = $"XMftVss_{Guid.NewGuid():N}$"
             Dim sdPtr As IntPtr = IntPtr.Zero
 
             Try
                 Dim sdSize As UInteger = 0UI
                 If Not ConvertStringSecurityDescriptorToSecurityDescriptorW(
-                                                                            _AdminReadOnlySddl,
+                                                                            _adminReadOnlySddl,
                                                                             _SDDL_REVISION_1,
                                                                             sdPtr,
                                                                             sdSize) Then
-                    Throw New Win32Exception(Marshal.GetLastWin32Error(), "SDDL für VSS-Share konnte nicht erzeugt werden.")
+                    Throw New Win32Exception(
+                                             Marshal.GetLastWin32Error(),
+                                             "Failed to build security descriptor from SDDL for transient VSS share.")
                 End If
 
-                ' Abschließender Backslash am DeviceObject ist für SMB-Zugriff auf Unterordner Pflicht
+                ' A trailing backslash on the device object path is required so SMB clients
+                ' can traverse subdirectories inside the shadow copy root.
                 Dim shareTarget As String = snap.DeviceObject.TrimEnd("\"c) & "\"
 
                 Dim info As New SHARE_INFO_502_ With
                     {
                         .shi502_netname = netName,
-                        .shi502_type = STYPE_DISKTREE,
+                        .shi502_type = _STYPE_DISKTREE,
                         .shi502_remark = "XMftMirror Transient VSS Share",
                         .shi502_permissions = _ACCESS_READ,
                         .shi502_max_uses = -1,
@@ -119,8 +124,10 @@ Namespace VolumeShadowCopyService
 
                 Dim parmErr As UInteger = 0UI
                 Dim rc As Integer = NetShareAdd(Nothing, 502, info, parmErr)
-                If rc <> _NERR_Success Then
-                    Throw New Win32Exception(rc, $"NetShareAdd für '{netName}' fehlgeschlagen (Fehler {rc}, parm_err={parmErr}).")
+                If rc <> _nERR_Success Then
+                    Throw New Win32Exception(
+                                             rc,
+                                             $"NetShareAdd failed for '{netName}' (error {rc}, parm_err={parmErr}).")
                 End If
 
                 Return New RemoteVssShare_(snap, netName)
@@ -134,18 +141,24 @@ Namespace VolumeShadowCopyService
             End Try
         End Function
 
+        ''' <summary>
+        ''' Removes the temporary SMB share first and then deletes the underlying VSS snapshot.
+        ''' </summary>
         Public Sub Dispose() Implements IDisposable.Dispose
             If _disposed Then
                 Return
             End If
             _disposed = True
 
+            ' Delete the SMB share before releasing the shadow copy so Windows does not
+            ' keep the snapshot pinned by an active share reference.
             Try
-                Dim v = NetShareDel(Nothing, ShareName, 0)
+                Dim ret = NetShareDel(Nothing, ShareName, 0)
             Catch
+                ' Ignore teardown failures so snapshot disposal still executes.
             End Try
 
-            _snapshot.Dispose()
+            _snapshot?.Dispose()
         End Sub
 
     End Class

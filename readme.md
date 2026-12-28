@@ -41,7 +41,7 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 ### Single Local Mirror
 
 ```bat
-Usage: XMftMirror <src> <dst> [/vss] [/dryRun] [/verify] [/agent] [/noParallel]
+Usage: XMftMirror <src> <dst> [/vss] [/dryRun] [/verify] [/noParallel]
 
 ADMIN RIGHTS REQUIRED: must be run as Administrator to read the source drive's MFT.
 

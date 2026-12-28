@@ -2,6 +2,11 @@
 
 Namespace MftDecode
 
+    ''' <summary>
+    ''' Compares two in-memory $MFT dictionaries top-down by (ParentIndex, Name) without
+    ''' allocating full path strings for unchanged files, emitting delta items only for
+    ''' additions, modifications, deletions, hardlinks, and optional reparse points.
+    ''' </summary>
     Public Module MftTreeDiff_Module
 
         Public Enum ETreeDeltaAction
@@ -29,9 +34,16 @@ Namespace MftDecode
         Private Const _twoSecondsTicks As Long = 2L * TimeSpan.TicksPerSecond
         Private ReadOnly _separator As Char() = New Char() {"\"c, "/"c}
 
+        Private Structure TreeNodeRef_
+            Public RecordIndex As ULong
+            Public Name As String
+            Public IsReparsePoint As Boolean
+        End Structure
+
         ''' <summary>
-        ''' Vergleicht zwei per LinearMftParser.ReadMft eingelesene Volumes Top-Down ab subFolder
-        ''' (z. B. "__Daten"), ohne Full-Path-Strings für unveränderte Dateien zu erzeugen.
+        ''' Compares source and destination $MFT item maps starting at srcSub and dstSub,
+        ''' returning all delta actions and populating unchangedBySrcRecord with one
+        ''' existing target relative path per unchanged multi-link source record.
         ''' </summary>
         Public Function CompareSubtrees(
                                         srcItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
@@ -42,9 +54,9 @@ Namespace MftDecode
                                         ByRef unchangedBySrcRecord As Dictionary(Of ULong, String)
                                         ) As List(Of TreeDeltaItem_)
 
-            Dim existingMap As New Dictionary(Of ULong, String)
-            Dim srcSegments = srcSub.Split(_separator, StringSplitOptions.RemoveEmptyEntries).ToList
-            Dim dstSegments = dstSub.Split(_separator, StringSplitOptions.RemoveEmptyEntries).ToList
+            Dim existingMap As New Dictionary(Of ULong, String)()
+            Dim srcSegments = If(srcSub, String.Empty).Split(_separator, StringSplitOptions.RemoveEmptyEntries).ToList()
+            Dim dstSegments = If(dstSub, String.Empty).Split(_separator, StringSplitOptions.RemoveEmptyEntries).ToList()
 
             Dim srcChildren = BuildChildrenIndex(srcItems)
             Dim dstChildren = BuildChildrenIndex(dstItems)
@@ -56,13 +68,11 @@ Namespace MftDecode
 
             Dim dstRootId As ULong = ResolveFolderRecordIndex(dstItems, dstChildren, dstSegments)
 
-            ' Einmalig ParentIndex -> Liste direkter Kinder aufbauen (nur für Ordner mit Kindern)
-
             Dim deltas As New List(Of TreeDeltaItem_)()
             Dim pathSegments As New List(Of String)(32)
 
             If dstRootId = 0UL Then
-                ' Ziel-Stammordner existiert noch nicht -> gesamten Quell-Teilbaum als CopyNew ausgeben
+                ' Destination subtree root does not exist yet; emit the entire source tree as new.
                 EmitEntireSubtreeAsNew(srcRootId, srcItems, srcChildren, copyReparsePoints, pathSegments, deltas)
             Else
                 CompareDirectoryPair(
@@ -75,8 +85,7 @@ Namespace MftDecode
                                      copyReparsePoints,
                                      pathSegments,
                                      deltas,
-                                     existingMap
-                                     )
+                                     existingMap)
             End If
 
             unchangedBySrcRecord = existingMap
@@ -116,12 +125,10 @@ Namespace MftDecode
             Return currentParent
         End Function
 
-        Private Structure TreeNodeRef_
-            Public RecordIndex As ULong
-            Public Name As String
-            Public IsReparsePoint As Boolean
-        End Structure
-
+        ''' <summary>
+        ''' Builds a ParentIndex -> direct child link list map once per volume, skipping
+        ''' NTFS root metadata entries ($MFT, $LogFile, System Volume Information, etc.).
+        ''' </summary>
         Private Function BuildChildrenIndex(
                                             items As Dictionary(Of ULong, LinearMftParser_Module.MftItem_)
                                             ) As Dictionary(Of ULong, List(Of TreeNodeRef_))
@@ -138,24 +145,24 @@ Namespace MftDecode
                         Continue For
                     End If
 
+                    If link.ParentIndex = NTFS_ROOT_FRN Then
+                        If link.Name.StartsWith("$"c, StringComparison.Ordinal) OrElse
+                           String.Equals(link.Name, "System Volume Information", StringComparison.OrdinalIgnoreCase) Then
+                            Continue For
+                        End If
+                    End If
+
                     Dim list As List(Of TreeNodeRef_) = Nothing
                     If Not map.TryGetValue(link.ParentIndex, list) Then
                         list = New List(Of TreeNodeRef_)(8)
                         map(link.ParentIndex) = list
                     End If
 
-                    If link.ParentIndex = NTFS_ROOT_FRN Then
-                        If link.Name.StartsWith("$"c, StringComparison.Ordinal) OrElse
-                                String.Equals(link.Name, "System Volume Information", StringComparison.OrdinalIgnoreCase) Then
-                            Continue For
-                        End If
-                    End If
-
                     list.Add(New TreeNodeRef_ With
                              {
                                  .RecordIndex = item.RecordIndex,
                                  .Name = link.Name,
-                                 .IsReparsePoint = link.IsReparsePoint
+                                 .IsReparsePoint = item.IsReparsePoint OrElse link.IsReparsePoint
                              })
                 Next link
             Next item
@@ -175,7 +182,6 @@ Namespace MftDecode
                                          deltas As List(Of TreeDeltaItem_),
                                          ByRef existingBySrcRecord As Dictionary(Of ULong, String)
                                          )
-
             Dim srcList As List(Of TreeNodeRef_) = Nothing
             srcChildren.TryGetValue(srcDirId, srcList)
 
@@ -207,8 +213,8 @@ Namespace MftDecode
 
                     If srcNode.IsReparsePoint Then
                         If copyReparsePoints Then
+                            ' Leave existing destination reparse points intact instead of recreating them.
                             If existsInDst AndAlso dstNode.IsReparsePoint Then
-                                ' Bereits als Reparse Point im Ziel vorhanden -> nicht löschen
                                 pathSegments.RemoveAt(pathSegments.Count - 1)
                                 Continue For
                             End If
@@ -234,17 +240,14 @@ Namespace MftDecode
                                            .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
                                        })
                         End If
-
                         pathSegments.RemoveAt(pathSegments.Count - 1)
                         Continue For
                     End If
-
                     If srcItem.IsDirectory Then
                         Dim dstIsNormalDir As Boolean =
-                                       existsInDst AndAlso
-                                       Not dstNode.IsReparsePoint AndAlso
-                                       dstItems(dstNode.RecordIndex).IsDirectory
-
+                        existsInDst AndAlso
+                        Not dstNode.IsReparsePoint AndAlso
+                        dstItems(dstNode.RecordIndex).IsDirectory
                         If dstIsNormalDir Then
                             CompareDirectoryPair(
                                                  srcNode.RecordIndex,
@@ -269,7 +272,6 @@ Namespace MftDecode
                                                .LastWriteUtcTicks = dstItem.LastWriteUtcTicks
                                            })
                             End If
-
                             EmitEntireSubtreeAsNew(
                                                    srcNode.RecordIndex,
                                                    srcItems,
@@ -278,8 +280,8 @@ Namespace MftDecode
                                                    pathSegments,
                                                    deltas)
                         End If
-
                     Else
+                        Dim isMultiLink As Boolean = srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1
                         If Not existsInDst Then
                             deltas.Add(New TreeDeltaItem_ With
                                        {
@@ -287,7 +289,7 @@ Namespace MftDecode
                                            .RelativePath = JoinPathSegments(pathSegments),
                                            .SrcRecordIndex = srcNode.RecordIndex,
                                            .Size = srcItem.Size,
-                                           .IsHardLink = (srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1),
+                                           .IsHardLink = isMultiLink,
                                            .IsDirectory = srcItem.IsDirectory,
                                            .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
                                        })
@@ -308,11 +310,13 @@ Namespace MftDecode
                                                .RelativePath = JoinPathSegments(pathSegments),
                                                .SrcRecordIndex = srcNode.RecordIndex,
                                                .Size = srcItem.Size,
+                                               .IsHardLink = isMultiLink,
                                                .IsDirectory = srcItem.IsDirectory,
                                                .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
                                            })
+
                             ElseIf srcItem.Size <> dstItem.Size OrElse
-                                    Math.Abs(srcItem.LastWriteUtcTicks - dstItem.LastWriteUtcTicks) > _twoSecondsTicks Then
+                            Math.Abs(srcItem.LastWriteUtcTicks - dstItem.LastWriteUtcTicks) > _twoSecondsTicks Then
                                 deltas.Add(New TreeDeltaItem_ With
                                            {
                                                .Action = ETreeDeltaAction.CopyModified,
@@ -320,19 +324,17 @@ Namespace MftDecode
                                                .SrcRecordIndex = srcNode.RecordIndex,
                                                .DstRecordIndex = dstNode.RecordIndex,
                                                .Size = srcItem.Size,
-                                               .IsHardLink = (srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1),
+                                               .IsHardLink = isMultiLink,
                                                .IsDirectory = srcItem.IsDirectory,
                                                .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
                                            })
 
-                            ElseIf existingBySrcRecord IsNot Nothing AndAlso
-                                        Not existingBySrcRecord.ContainsKey(srcNode.RecordIndex) Then
-                                ' Nur für echte Hardlinks (mehr als ein Name im selben $MFT-Record) merken,
-                                ' damit für normale Einzeldateien weiterhin kein Pfad-String entsteht
-                                If srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1 Then
-                                    existingBySrcRecord(srcNode.RecordIndex) = JoinPathSegments(pathSegments)
-                                End If
-
+                            ElseIf isMultiLink AndAlso
+                            existingBySrcRecord IsNot Nothing AndAlso
+                            Not existingBySrcRecord.ContainsKey(srcNode.RecordIndex) Then
+                                ' Record one up-to-date destination path per multi-link source record
+                                ' so new hardlinks can link directly against it without re-copying.
+                                existingBySrcRecord(srcNode.RecordIndex) = JoinPathSegments(pathSegments)
                             End If
                         End If
                     End If
@@ -340,6 +342,7 @@ Namespace MftDecode
                 Next srcNode
             End If
 
+            ' Remaining entries in dstByName no longer exist in the source directory.
             If dstByName IsNot Nothing Then
                 For Each leftover As TreeNodeRef_ In dstByName.Values
                     Dim dstItem As LinearMftParser_Module.MftItem_ = dstItems(leftover.RecordIndex)
@@ -358,7 +361,7 @@ Namespace MftDecode
         End Sub
 
         Private Function JoinPathSegments(pathSegments As List(Of String)) As String
-            Return String.Join("\", pathSegments)
+            Return String.Join("", pathSegments)
         End Function
 
         Private Sub EmitEntireSubtreeAsNew(
@@ -369,21 +372,19 @@ Namespace MftDecode
                                            pathSegments As List(Of String),
                                            deltas As List(Of TreeDeltaItem_)
                                            )
-
             Dim children As List(Of TreeNodeRef_) = Nothing
-
             If Not srcChildren.TryGetValue(srcDirId, children) OrElse children.Count = 0 Then
                 If pathSegments.Count > 0 Then
                     deltas.Add(New TreeDeltaItem_ With
                                {
                                    .Action = ETreeDeltaAction.CreateDir,
                                    .RelativePath = JoinPathSegments(pathSegments),
-                                   .SrcRecordIndex = srcDirId
+                                   .SrcRecordIndex = srcDirId,
+                                   .IsDirectory = True
                                })
                 End If
                 Return
             End If
-
             For Each childNode As TreeNodeRef_ In children
                 Dim childItem As LinearMftParser_Module.MftItem_ = srcItems(childNode.RecordIndex)
                 pathSegments.Add(childNode.Name)

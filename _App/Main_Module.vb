@@ -1,122 +1,166 @@
-﻿Imports System.IO
+﻿Imports System.Diagnostics
+Imports System.IO
+Imports System.Threading.Tasks
 
+''' <summary>
+''' Application entry point and orchestration module for local and remote NTFS $MFT mirroring.
+''' </summary>
 Friend Module Main_Module
 
-    Public Const tab1TimingOutput = 20
+    Public Const tab1TimingOutput As Integer = 20
 
-    ' • Bei copyReparsePoints = False werden Junctions und Symlinks in der Quelle komplett ignoriert.
-    ' • Bei copyReparsePoints = True werden sie als Link-Objekt übertragen, ohne ihrem Zielverzeichnis in der Quelle zu folgen.
-    Private Const _app = "XMftMirror.exe"
-    Private Const _vss = "VSS"
-    Private Const _dryRun = "DRYRUN"
-    Private Const _verify = "VERIFY"
-    Private Const _agent = "AGENT"
-    Private Const _noParallel = "NOPARALLEL"
+    Private Const _vss As String = "VSS"
+    Private Const _dryRun As String = "DRYRUN"
+    Private Const _verify As String = "VERIFY"
+    Private Const _agent As String = "AGENT"
+    Private Const _noParallel As String = "NOPARALLEL"
 
+    ''' <summary>
+    ''' Parses CLI arguments, handles one-shot remote agent startup (--agent), validates
+    ''' source and destination endpoints, and runs the mirror pipeline.
+    ''' Returns 0 on success, 1 on argument or per-item errors, and 2 on fatal failures.
+    ''' </summary>
     Public Function Main(args As String()) As Integer
+        ' Handle SCM/service startup immediately before requiring <src> and <dst> arguments.
+        If args IsNot Nothing AndAlso args.Length >= 1 Then
+            Dim i = 0
+            Dim firstFlag = GetOptionI(args, i)
+
+            If firstFlag = _agent Then
+                If args.Length >= 2 AndAlso Not String.IsNullOrWhiteSpace(args(1)) Then
+                    PublicVars.PipeName = args(1).Trim()
+                End If
+                MftRemote.RunAsOneShotService()
+                Return 0
+            End If
+        End If
 
         If args Is Nothing OrElse args.Length < 2 Then
             Console.Error.WriteLine($"
-Usage: {_app} <src> <dst> [/{_vss}] [/{_dryRun}] [/{_verify}] [/{_noParallel}]
+Usage: {PublicVars.App} <src> <dst> [/{_vss}] [/{_dryRun}] [/{_verify}] [/{_noParallel}]
 
-ADMIN RIGHTS REQUIRED: {_app} must be run as Administrator to read the source drive's MFT.
+ADMIN RIGHTS REQUIRED: {PublicVars.App} must be run as Administrator to read the source drive's MFT.
 
-    /{_vss}      Use Volume Shadow Copy Service (VSS) to read the source drive. 
-    /{_dryRun}   Show what would be done, but do not actually copy or delete files.
-    /{_verify}   Verify copied files by comparing their contents (slower, but safer).
+    /{_vss}        Use Volume Shadow Copy Service (VSS) to read the source drive.
+    /{_dryRun}     Show what would be done, but do not actually copy or delete files.
+    /{_verify}     Verify copied files by comparing their contents (slower, but safer).
     /{_noParallel} Do not read source and destination MFTs in parallel (useful for debugging).
 
-    /{_agent}    INTERNAL USE ONLY: Use remote agent to read the source drive, e.g. \\hase\C$\__Daten M:\__Daten 
+    /{_agent}      INTERNAL USE ONLY: Service/agent mode for remote MFT scanning.
 
-Example: {_app} C:\__Daten M:\__Daten /{_vss} /{_verify}
+Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
 ")
             Return 1
         End If
 
-        Dim srcFull As String = Nothing
-        Dim dstFull As String = Nothing
-        DecodeOptions(args, srcFull, dstFull)
+        Dim srcRaw As String = Nothing
+        Dim dstRaw As String = Nothing
+        DecodeOptions(args, srcRaw, dstRaw)
 
-        If Not Directory.Exists(srcFull) Then
-            Console.Error.WriteLine($"Source directory ""{srcFull}"" does not exist.")
+        Dim srcEp As MftRemote.MirrorEndpoint_ = Nothing
+        Dim dstEp As MftRemote.MirrorEndpoint_ = Nothing
+        Dim parseError As String = Nothing
+
+        If Not MftRemote.TryParseEndpoint(srcRaw, srcEp, parseError) OrElse
+           Not MftRemote.TryParseEndpoint(dstRaw, dstEp, parseError) Then
+            Console.Error.WriteLine(parseError)
             Return 1
         End If
 
-        If PublicVars.UseRemoteModeAgent Then
-            ' MftRemote.ServeSingleRequest()
-            MftRemote.RunAsOneShotService()
-            Return 0
-        End If
-
-        Dim srcDriveRoot As String = Path.GetPathRoot(srcFull)
-        Dim dstDriveRoot As String = Path.GetPathRoot(dstFull)
-        If String.IsNullOrEmpty(srcDriveRoot) OrElse srcDriveRoot.Length < 2 OrElse srcDriveRoot(1) <> ":"c OrElse
-           String.IsNullOrEmpty(dstDriveRoot) OrElse dstDriveRoot.Length < 2 OrElse dstDriveRoot(1) <> ":"c Then
-            Console.Error.WriteLine("<src> and <dst> must be local drives (e.g. C:\__Daten).")
+        ' Verify local source directories immediately; remote UNC shares are validated
+        ' when the transient agent opens the volume or snapshot.
+        If Not srcEp.IsRemote AndAlso Not Directory.Exists(srcEp.CopyRoot) Then
+            Console.Error.WriteLine($"Source directory ""{srcEp.CopyRoot}"" does not exist.")
             Return 1
         End If
 
-        WriteInfo($"{_app.PadLeft(tab1TimingOutput)} ""{srcFull}"" ""{dstFull}"" {If(PublicVars.UseVSS, _vss, "")}")
+        WriteInfo(
+                  $"{PublicVars.App.PadLeft(tab1TimingOutput)} ""{srcEp.CopyRoot}"" ""{dstEp.CopyRoot}""" &
+                      $"{If(PublicVars.UseVSS, $" /{_vss}", String.Empty)}")
 
         Try
-            If PublicVars.UseVSS Then
-                MftMirrorVss(srcFull, dstFull)
+            If srcEp.IsRemote OrElse dstEp.IsRemote Then
+                MftRemoteProcess(srcEp, dstEp)
+            ElseIf PublicVars.UseVSS Then
+                MftMirrorVss(srcEp.CopyRoot, dstEp.CopyRoot)
             Else
-                MftMirror(srcFull, dstFull)
+                MftMirror(srcEp.CopyRoot, dstEp.CopyRoot)
             End If
 
         Catch ex As Exception
-
+            Dim savedColor As ConsoleColor = Console.ForegroundColor
+            Try
+                Console.ForegroundColor = ConsoleColor.Red
+                Console.Error.WriteLine($"Fatal error: {ex.Message}")
+            Finally
+                Console.ForegroundColor = savedColor
+            End Try
+            Return 2
         End Try
 
         If PublicVars.ErrorCount > 0 Then
-            Console.Error.WriteLine($"{PublicVars.ErrorCount} error(s) occured.")
+            Console.Error.WriteLine($"{PublicVars.ErrorCount} error(s) occurred.")
             Return 1
-        Else
-            Return 0
         End If
+
+        Return 0
     End Function
 
+    Private Function GetOptionI(args() As String, i As Integer) As String
+        Return args(i).Trim().TrimStart("/"c, "-"c).ToUpperInvariant()
+    End Function
+
+    ''' <summary>
+    ''' Extracts the positional source/destination arguments and applies optional CLI flags
+    ''' (accepting both "/" and "-" prefixes, case-insensitively).
+    ''' </summary>
     Private Sub DecodeOptions(
                               args() As String,
                               ByRef srcFull As String,
                               ByRef dstFull As String
                               )
-        Dim i = 0
-        srcFull = NormalizeDriveOrPath(args(i))
-        i += 1
-        dstFull = NormalizeDriveOrPath(args(i))
-        i += 1
+        srcFull = args(0).Trim()
+        dstFull = args(1).Trim()
 
-        While i < args.Length
-            Dim opt = args(i).TrimStart("/"c, "-"c).ToUpperInvariant
+        For i As Integer = 2 To args.Length - 1
+            Dim opt = GetOptionI(args, i)
 
-            With PublicVars
-                If Not .UseVSS Then .UseVSS = opt = _vss
-                If Not .UseDryRun Then .UseDryRun = opt = _dryRun
-                If Not .UseVerify Then .UseVerify = opt = _verify
-                If Not .UseRemoteModeAgent Then .UseRemoteModeAgent = opt = _agent
-                If Not .UseNoParallel Then .UseNoParallel = opt = _noParallel
-            End With
-
-            i += 1
-        End While
+            Select Case opt
+                Case _vss
+                    PublicVars.UseVSS = True
+                Case _dryRun
+                    PublicVars.UseDryRun = True
+                Case _verify
+                    PublicVars.UseVerify = True
+                Case _agent
+                    PublicVars.UseRemoteModeAgent = True
+                Case _noParallel
+                    PublicVars.UseNoParallel = True
+            End Select
+        Next i
     End Sub
 
+    ''' <summary>
+    ''' Normalizes bare drive letters ("C", "C:") and local paths to a consistent form
+    ''' while preserving root backslashes ("D:\").
+    ''' </summary>
     Private Function NormalizeDriveOrPath(raw As String) As String
         Dim trimmed As String = raw.Trim()
 
-        If trimmed.Length = 1 AndAlso Char.IsLetter(trimmed(0)) Then                               ' "C "
+        If trimmed.Length = 1 AndAlso Char.IsAsciiLetter(trimmed(0)) Then
             Return Char.ToUpperInvariant(trimmed(0)) & ":\"
         End If
 
-        If trimmed.Length = 2 AndAlso Char.IsLetter(trimmed(0)) AndAlso trimmed(1) = ":"c Then     ' "C:"
+        If trimmed.Length = 2 AndAlso Char.IsAsciiLetter(trimmed(0)) AndAlso trimmed(1) = ":"c Then
             Return Char.ToUpperInvariant(trimmed(0)) & ":\"
+        End If
+
+        If trimmed.StartsWith("\\", StringComparison.Ordinal) Then
+            Return trimmed.TrimEnd("\"c)
         End If
 
         Dim full As String = Path.GetFullPath(trimmed)
         Dim root As String = Path.GetPathRoot(full)
-        ' Laufwerkswurzel ("D:\") nicht zu "D:" abschneiden
         If String.Equals(full, root, StringComparison.OrdinalIgnoreCase) Then
             Return root
         End If
@@ -125,37 +169,44 @@ Example: {_app} C:\__Daten M:\__Daten /{_vss} /{_verify}
     End Function
 
     Private Sub MftMirror(sSrc As String, sDst As String)
-        Dim srcSub = GetSub(sSrc)
-        Dim dstSub = GetSub(sDst)
+        Dim srcSub As String = GetSub(sSrc)
+        Dim dstSub As String = GetSub(sDst)
 
-        MftProcess(sSrc:=sSrc.Substring(0, 1), sDst:=sDst, srcSub:=srcSub, dstSub:=dstSub, snapshotSrcRoot:=sSrc)
+        MftProcess(
+                   sSrc:=sSrc.Substring(0, 1),
+                   sDst:=sDst,
+                   srcSub:=srcSub,
+                   dstSub:=dstSub,
+                   snapshotSrcRoot:=sSrc)
     End Sub
 
     Private Function GetSub(s As String) As String
         Dim sRoot As String = Path.GetPathRoot(s)
-        Dim sSub = If(
-                      s.Length <= sRoot.Length,
-                      String.Empty,
-                      s.Substring(sRoot.Length).Trim("\"c))
-        Return sSub
+        If String.IsNullOrEmpty(sRoot) OrElse s.Length <= sRoot.Length Then
+            Return String.Empty
+        End If
+        Return s.Substring(sRoot.Length).Trim("\"c)
     End Function
 
     Private Sub MftMirrorVss(sSrc As String, sDst As String)
-        Dim cSrcDrive = CChar(sSrc.Substring(0, 1))
-        ' Dim cDstDrive = CChar(sDst.Substring(0, 1))
-
-        Dim srcSub = GetSub(sSrc)
-        Dim dstSub = GetSub(sDst)
+        Dim cSrcDrive As Char = Char.ToUpperInvariant(sSrc(0))
+        Dim srcSub As String = GetSub(sSrc)
+        Dim dstSub As String = GetSub(sDst)
 
         Using snap = VolumeShadowCopyService.VssSnapshotScope_.Create(cSrcDrive)
-            If PublicVars.UseRemoteModeAgent Then
-                MftRemoteProcess(sSrc:=snap.DeviceObject, sDst:=sDst, srcSub:=srcSub, dstSub:=dstSub, snapshotSrcRoot:=snap.GetSnapshotPath(srcSub))
-            Else
-                MftProcess(sSrc:=snap.DeviceObject, sDst:=sDst, srcSub:=srcSub, dstSub:=dstSub, snapshotSrcRoot:=snap.GetSnapshotPath(srcSub))
-            End If
+            MftProcess(
+                       sSrc:=snap.DeviceObject,
+                       sDst:=sDst,
+                       srcSub:=srcSub,
+                       dstSub:=dstSub,
+                       snapshotSrcRoot:=snap.GetSnapshotPath(srcSub))
         End Using
     End Sub
 
+    ''' <summary>
+    ''' Reads source and destination $MFT tables (in parallel unless /noParallel is set),
+    ''' computes the top-down subtree delta, and applies all resulting actions.
+    ''' </summary>
     Private Sub MftProcess(
                            sSrc As String,
                            sDst As String,
@@ -163,35 +214,46 @@ Example: {_app} C:\__Daten M:\__Daten /{_vss} /{_verify}
                            dstSub As String,
                            snapshotSrcRoot As String
                            )
-
         Dim dstDrive As String = sDst.Substring(0, 1)
         Dim srcItems As Dictionary(Of ULong, MftDecode.LinearMftParser_Module.MftItem_) = Nothing
         Dim dstItems As Dictionary(Of ULong, MftDecode.LinearMftParser_Module.MftItem_) = Nothing
-        Dim swSrc As New Stopwatch
-        Dim swDst As New Stopwatch
+        Dim swSrc As New Stopwatch()
+        Dim swDst As New Stopwatch()
 
         Dim swSrcAndDst As Stopwatch = Stopwatch.StartNew()
         If PublicVars.UseNoParallel Then
-            GetItemsSerial(sSrc, sDst, srcItems, dstItems, swSrc, swDst)
+            GetItemsSerial(sSrc, dstDrive, srcItems, dstItems, swSrc, swDst)
         Else
             GetItemsParallel(sSrc, dstDrive, srcItems, dstItems, swSrc, swDst)
         End If
         swSrcAndDst.Stop()
 
         ShowMftDecodeTiming(sSrc, dstDrive, srcItems.Count, dstItems.Count, swSrc, swDst, swSrcAndDst)
-        Dim swCompare = Stopwatch.StartNew()
-        Dim unchangedBySrcRecord As Dictionary(Of ULong, String) = Nothing
-        Dim deltas = MftDecode.MftTreeDiff_Module.CompareSubtrees(srcItems, dstItems, srcSub:=srcSub, dstSub:=dstSub, copyReparsePoints:=PublicVars.CopyReparsePoints, unchangedBySrcRecord:=unchangedBySrcRecord)
-        swCompare.Stop()
-        With True
-            Dim labelCompare = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
-            WriteInfo($"{labelCompare.PadLeft(tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({deltas.Count,10:N0} deltas)")
-        End With
 
-        Dim swApply = Stopwatch.StartNew()
-        ApplyActions.ApplyDeltas(srcRoot:=snapshotSrcRoot, dstRoot:=sDst, deltas:=deltas, unchangedBySrcRecord:=unchangedBySrcRecord)
+        Dim swCompare As Stopwatch = Stopwatch.StartNew()
+        Dim unchangedBySrcRecord As Dictionary(Of ULong, String) = Nothing
+        Dim deltas = MftDecode.MftTreeDiff_Module.CompareSubtrees(
+                                                                  srcItems,
+                                                                  dstItems,
+                                                                  srcSub:=srcSub,
+                                                                  dstSub:=dstSub,
+                                                                  copyReparsePoints:=PublicVars.CopyReparsePoints,
+                                                                  unchangedBySrcRecord:=unchangedBySrcRecord)
+        swCompare.Stop()
+
+        Dim labelCompare As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
+        WriteInfo($"{labelCompare.PadLeft(tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({deltas.Count,10:N0} deltas)")
+
+        Dim swApply As Stopwatch = Stopwatch.StartNew()
+        ApplyActions.ApplyDeltas(
+                                 srcRoot:=snapshotSrcRoot,
+                                 dstRoot:=sDst,
+                                 deltas:=deltas,
+                                 unchangedBySrcRecord:=unchangedBySrcRecord)
         swApply.Stop()
-        Console.WriteLine($"{NameOf(ApplyActions.ApplyDeltas)}: {swApply.Elapsed}, deltas: {deltas.Count}")
+
+        Dim labelApply As String = $"{NameOf(ApplyActions.ApplyDeltas)}:"
+        WriteInfo($"{labelApply.PadLeft(tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({deltas.Count,10:N0} deltas)")
     End Sub
 
     Public Sub ShowMftDecodeTiming(
@@ -203,25 +265,30 @@ Example: {_app} C:\__Daten M:\__Daten /{_vss} /{_verify}
                                    swDst As Stopwatch,
                                    swSrcAndDst As Stopwatch
                                    )
-        With True
-            Dim labelReadSrc = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} Src:"
-            Dim labelReadDst = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} Dst:"
-            Dim labelReadAll = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} S+D:"
-            WriteInfo($"{labelReadSrc.PadLeft(tab1TimingOutput)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItemsCount,10:N0} entries) ""{NormalizeDriveOrPath(sSrc)}""")
-            WriteInfo($"{labelReadDst.PadLeft(tab1TimingOutput)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItemsCount,10:N0} entries) ""{NormalizeDriveOrPath(dstDrive)}""")
-            If Not PublicVars.UseNoParallel Then
-                WriteInfo($"{labelReadAll.PadLeft(tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
-            End If
-        End With
+        Dim labelReadSrc As String = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} Src:"
+        Dim labelReadDst As String = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} Dst:"
+        Dim labelReadAll As String = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} S+D:"
+        WriteInfo($"{labelReadSrc.PadLeft(tab1TimingOutput)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItemsCount,10:N0} entries) ""{NormalizeDriveOrPath(sSrc)}""")
+        WriteInfo($"{labelReadDst.PadLeft(tab1TimingOutput)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItemsCount,10:N0} entries) ""{NormalizeDriveOrPath(dstDrive)}""")
+        If Not PublicVars.UseNoParallel Then
+            WriteInfo($"{labelReadAll.PadLeft(tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
+        End If
     End Sub
 
-    Private Sub GetItemsSerial(sSrc As String, sDst As String, ByRef srcItems As Dictionary(Of ULong, MftDecode.MftItem_), ByRef dstItems As Dictionary(Of ULong, MftDecode.MftItem_), swSrc As Stopwatch, swDst As Stopwatch)
+    Private Sub GetItemsSerial(
+                               sSrc As String,
+                               dstDrive As String,
+                               ByRef srcItems As Dictionary(Of ULong, MftDecode.MftItem_),
+                               ByRef dstItems As Dictionary(Of ULong, MftDecode.MftItem_),
+                               swSrc As Stopwatch,
+                               swDst As Stopwatch
+                               )
+        ' Pass the raw volume or VSS device object path (not the subfolder path) to ReadMft.
         swSrc.Start()
-        srcItems = MftDecode.LinearMftParser_Module.ReadMft(sSrc)                                  ' NICHT snapshotSrcRoot, sondern das Laufwerk des Snapshots (\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyX\...)
+        srcItems = MftDecode.LinearMftParser_Module.ReadMft(sSrc)
         swSrc.Stop()
-
         swDst.Start()
-        dstItems = MftDecode.LinearMftParser_Module.ReadMft(sDst.Substring(0, 1))
+        dstItems = MftDecode.LinearMftParser_Module.ReadMft(dstDrive)
         swDst.Stop()
     End Sub
 
@@ -233,22 +300,21 @@ Example: {_app} C:\__Daten M:\__Daten /{_vss} /{_verify}
                                  swSrc As Stopwatch,
                                  swDst As Stopwatch
                                  )
-        Dim srcTask = Task.Run(Function()
+        Dim srcTask = Task.Run(
+                               Function()
                                    swSrc.Start()
                                    Dim items = MftDecode.LinearMftParser_Module.ReadMft(sSrc)
                                    swSrc.Stop()
-                                   Return (items)
+                                   Return items
                                End Function)
-
-        Dim dstTask = Task.Run(Function()
+        Dim dstTask = Task.Run(
+                               Function()
                                    swDst.Start()
                                    Dim items = MftDecode.LinearMftParser_Module.ReadMft(dstDrive)
                                    swDst.Stop()
-                                   Return (items)
+                                   Return items
                                End Function)
-
         Task.WhenAll(srcTask, dstTask).GetAwaiter().GetResult()
-
         srcItems = srcTask.Result
         dstItems = dstTask.Result
     End Sub
