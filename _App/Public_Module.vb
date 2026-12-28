@@ -28,10 +28,11 @@ Friend Module Public_Module
         Public Property UseVerify As Boolean
         Public Property UseVSS As Boolean
         Public Property UseNoParallel As Boolean
+        Public Property UseCompareContent As Boolean
+
 
         ''' <summary>Remote agent and named-pipe options.</summary>
         Public Property UseRemoteModeAgent As Boolean
-        Public Property UseRemoteModeClient As Boolean
         Public Property PipeName As String = RemoteMftPipe_Module.DefaultPipeName
 
     End Class

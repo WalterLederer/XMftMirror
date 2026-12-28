@@ -37,6 +37,10 @@ Namespace ApplyActions
 
             ' 5. Recreate NTFS junctions and symbolic links without following their targets.
             ApplyReparsePointCopy(srcRoot, dstRoot, deltas)
+
+            If PublicVars.UseCompareContent Then
+                ApplyContentCompare(srcRoot, dstRoot, deltas)
+            End If
         End Sub
 
         ''' <summary>

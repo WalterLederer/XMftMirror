@@ -12,6 +12,7 @@ Friend Module Main_Module
     Private Const _verify As String = "VERIFY"
     Private Const _agent As String = "AGENT"
     Private Const _noParallel As String = "NOPARALLEL"
+    Private Const _compare As String = "COMPARE"
 
     ''' <summary>
     ''' Parses CLI arguments, handles one-shot remote agent startup (--agent), validates
@@ -48,7 +49,7 @@ Friend Module Main_Module
 
         If args Is Nothing OrElse args.Length < 2 Then
             Console.Error.WriteLine($"
-Usage: {PublicVars.App} <src> <dst> [/{_vss}] [/{_dryRun}] [/{_verify}] [/{_noParallel}]
+Usage: {PublicVars.App} <src> <dst> [/{_vss}] [/{_dryRun}] [/{_verify}] [/{_noParallel}] [/{_compare}]
 
 ADMIN RIGHTS REQUIRED: {PublicVars.App} must be run as Administrator to read the source drive's MFT.
 
@@ -56,6 +57,7 @@ ADMIN RIGHTS REQUIRED: {PublicVars.App} must be run as Administrator to read the
     /{_dryRun}     Show what would be done, but do not actually copy or delete files.
     /{_verify}     Verify copied files by comparing their contents (slower, but safer).
     /{_noParallel} Do not read source and destination MFTs in parallel (useful for debugging).
+    /{_compare}    Compare source and destination files without making changes (includes content comparison).
 
     /{_agent}      INTERNAL USE ONLY: Service/agent mode for remote MFT scanning.
 
@@ -164,6 +166,8 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
                     PublicVars.UseRemoteModeAgent = True
                 Case _noParallel
                     PublicVars.UseNoParallel = True
+                Case _compare
+                    PublicVars.UseCompareContent = True
             End Select
         Next i
     End Sub
@@ -266,7 +270,9 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
                                                                   srcSub:=srcSub,
                                                                   dstSub:=dstSub,
                                                                   copyReparsePoints:=PublicVars.CopyReparsePoints,
-                                                                  unchangedBySrcRecord:=unchangedBySrcRecord)
+                                                                  unchangedBySrcRecord:=unchangedBySrcRecord,
+                                                                  includeUnchangedForCompare:=PublicVars.UseCompareContent
+                                                                  )
         swCompare.Stop()
 
         Dim labelCompare As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"

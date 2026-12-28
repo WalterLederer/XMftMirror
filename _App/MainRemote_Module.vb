@@ -74,7 +74,9 @@ Friend Module MainRemote_Module
                                                                       srcSub:=srcEp.SubFolder,
                                                                       dstSub:=dstEp.SubFolder,
                                                                       copyReparsePoints:=PublicVars.CopyReparsePoints,
-                                                                      unchangedBySrcRecord:=unchangedBySrcRecord)
+                                                                      unchangedBySrcRecord:=unchangedBySrcRecord,
+                                                                      includeUnchangedForCompare:=PublicVars.UseCompareContent
+                                                                      )
             PublicVars.DeltaTotal = deltas.Count
             swCompare.Stop()
 
