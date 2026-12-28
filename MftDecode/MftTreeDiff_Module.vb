@@ -11,6 +11,7 @@ Namespace MftDecode
 
         Public Enum ETreeDeltaAction
             CreateDir
+            Copy                                                                                   ' for display only, not used for actual copy
             CopyNew
             CopyModified
             CopyReparse
