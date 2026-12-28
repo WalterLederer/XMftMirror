@@ -361,7 +361,7 @@ Namespace MftDecode
         End Sub
 
         Private Function JoinPathSegments(pathSegments As List(Of String)) As String
-            Return String.Join("", pathSegments)
+            Return String.Join("\", pathSegments)
         End Function
 
         Private Sub EmitEntireSubtreeAsNew(
