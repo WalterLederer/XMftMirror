@@ -75,10 +75,11 @@ Friend Module MainRemote_Module
                                                                       dstSub:=dstEp.SubFolder,
                                                                       copyReparsePoints:=PublicVars.CopyReparsePoints,
                                                                       unchangedBySrcRecord:=unchangedBySrcRecord)
+            PublicVars.DeltaTotal = deltas.Count
             swCompare.Stop()
 
-            Dim labelCompare As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
-            WriteInfo($"{labelCompare.PadLeft(tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({deltas.Count,10:N0} deltas)")
+            Dim labelCompare = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
+            WriteInfo($"{labelCompare.PadLeft(tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
 
             ' Resolve the effective copy source:
             ' 1. Remote source with/without VSS -> remote session CopyRoot (\\server\XMftVss_...$ or \\server\X$)
@@ -96,7 +97,7 @@ Friend Module MainRemote_Module
             ' Destination never uses VSS; use the remote UNC CopyRoot when pushing to a remote host.
             Dim effectiveDstRoot As String = dstEp.CopyRoot
 
-            Dim swApply As Stopwatch = Stopwatch.StartNew()
+            Dim swApply = Stopwatch.StartNew()
             ApplyActions.ApplyDeltas(
                                      srcRoot:=effectiveSrcRoot,
                                      dstRoot:=effectiveDstRoot,
@@ -104,8 +105,8 @@ Friend Module MainRemote_Module
                                      unchangedBySrcRecord:=unchangedBySrcRecord)
             swApply.Stop()
 
-            Dim labelApply As String = $"{NameOf(ApplyActions.ApplyDeltas)}:"
-            WriteInfo($"{labelApply.PadLeft(tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({deltas.Count,10:N0} deltas)")
+            Dim labelApply = $"{NameOf(ApplyActions.ApplyDeltas)}:"
+            WriteInfo($"{labelApply.PadLeft(tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
 
         Finally
             ' Tear down remote sessions and any local source VSS snapshot only after ApplyDeltas finishes.
