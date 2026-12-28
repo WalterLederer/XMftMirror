@@ -86,6 +86,13 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
         WriteInfo($"{PublicVars.App.PadLeft(tab1TimingOutput)} ""{PublicVars.srcEp.CopyRoot}"" ""{PublicVars.dstEp.CopyRoot}""" &
                   $"{If(PublicVars.UseVSS, $" /{_vss}", String.Empty)}")
 
+        If PublicVars.srcEp.IsRemote Then
+            WriteInfo($"Source is remote: \\{PublicVars.srcEp.ServerName}\{PublicVars.srcEp.DriveLetter}$")
+        End If
+        If PublicVars.dstEp.IsRemote Then
+            WriteInfo($"Destination is remote: \\{PublicVars.dstEp.ServerName}\{PublicVars.dstEp.DriveLetter}$")
+        End If
+
         Try
             If PublicVars.srcEp.IsRemote OrElse PublicVars.dstEp.IsRemote Then
                 MftRemoteProcess(PublicVars.srcEp, PublicVars.dstEp)
@@ -287,11 +294,16 @@ Example: {PublicVars.App} C:\__Daten M:\__Daten /{_vss} /{_verify}
                                    swDst As Stopwatch,
                                    swSrcAndDst As Stopwatch
                                    )
-        Dim labelReadSrc As String = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} Src:"
-        Dim labelReadDst As String = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} Dst:"
-        Dim labelReadAll As String = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} S+D:"
-        WriteInfo($"{labelReadSrc.PadLeft(tab1TimingOutput)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItemsCount,10:N0} entries) ""{NormalizeDriveOrPath(sSrc)}""")
-        WriteInfo($"{labelReadDst.PadLeft(tab1TimingOutput)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItemsCount,10:N0} entries) ""{NormalizeDriveOrPath(dstDrive)}""")
+
+        Dim srcRemoteID = If(PublicVars.srcEp.IsRemote, "REMOTE ", String.Empty)
+        Dim dstRemoteID = If(PublicVars.dstEp.IsRemote, "REMOTE ", String.Empty)
+
+        Dim labelReadSrc = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} Src:"
+        Dim labelReadDst = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} Dst:"
+        Dim labelReadAll = $"{NameOf(MftDecode.LinearMftParser_Module.ReadMft)} S+D:"
+
+        WriteInfo($"{labelReadSrc.PadLeft(tab1TimingOutput)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItemsCount,10:N0} {srcRemoteID}entries) ""{NormalizeDriveOrPath(sSrc)}""")
+        WriteInfo($"{labelReadDst.PadLeft(tab1TimingOutput)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItemsCount,10:N0} {dstRemoteID}entries) ""{NormalizeDriveOrPath(dstDrive)}""")
         If Not PublicVars.UseNoParallel Then
             WriteInfo($"{labelReadAll.PadLeft(tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
         End If

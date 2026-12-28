@@ -99,6 +99,7 @@ Namespace MftRemote
                 ' use shareName and localExeOnRemote as-is, no copy needed
                 remoteUncTempDir = Nothing
                 remoteLocalCmd = $"""{localExeOnRemote}"" --agent"
+                WriteInfo($"Using existing share '\\{host}\{shareName}' with agent executable '{localExeOnRemote}'.")
                 Return True
             End If
 
@@ -120,6 +121,8 @@ Namespace MftRemote
             End If
 
             CopyDirectoryRecursive(srcDir, remoteUncTempDir)
+            WriteInfo($"Copied application folder to temporary location on remote host: {remoteUncTempDir}")
+
             Return False
         End Function
 
