@@ -8,12 +8,17 @@
     <OptionCompare>Text</OptionCompare>
   </PropertyGroup>
   <ItemGroup>
+    <None Remove="Doc\hints.txt" />
     <None Remove="Doc\__ki dump.txt" />
     <None Remove="Doc\__verbose_infos.txt" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="System.Management" Version="10.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Doc\" />
   </ItemGroup>
 
 </Project>

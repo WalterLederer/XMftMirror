@@ -7,6 +7,8 @@
     Friend Module Progress_Module
 
         Private ReadOnly _progressLock As New Object()
+        Private _reservedWindowWidth As Integer = -1
+        Private _reservedRowsValid As Boolean = False
 
         ''' <summary>
         ''' Reserves rowCount consecutive console lines upfront and hides the cursor so
@@ -23,6 +25,10 @@
                     For i As Integer = 1 To rowCount
                         Console.WriteLine()
                     Next i
+
+                    _reservedWindowWidth = Console.WindowWidth
+                    _reservedRowsValid = True
+
                     Return Math.Max(0, Console.CursorTop - rowCount)
                 Catch
                     Return -1
@@ -175,15 +181,19 @@
                 End If
                 lastLineLength = text.Length
 
-                If targetRow >= 0 Then
+                If _reservedRowsValid AndAlso Console.WindowWidth <> _reservedWindowWidth Then
+                    _reservedRowsValid = False
+                End If
+
+                ' Only use absolute SetCursorPosition for pre-reserved multi-row bars;
+                ' single-line copy/verify/compare bars stay resize-safe with vbCr.
+                If Not captureRowOnFirstDraw AndAlso _reservedRowsValid AndAlso targetRow >= 0 AndAlso targetRow < Console.BufferHeight Then
                     Try
                         Dim savedLeft As Integer = Console.CursorLeft
                         Dim savedTop As Integer = Console.CursorTop
                         Console.SetCursorPosition(0, targetRow)
-                        ConsoleOutput.WriteColored(padded, PublicVars.StatusColor())
-                        If Not captureRowOnFirstDraw Then
-                            Console.SetCursorPosition(savedLeft, savedTop)
-                        End If
+                        Console.Write(padded)
+                        Console.SetCursorPosition(savedLeft, Math.Min(savedTop, Console.BufferHeight - 1))
                         Return
                     Catch
                     End Try
@@ -211,13 +221,12 @@
 
             SyncLock _progressLock
                 Try
-                    If progressRow >= 0 Then
-                        Console.SetCursorPosition(0, progressRow)
-                        Console.Write(New String(" "c, lineLength))
-                        Console.SetCursorPosition(0, progressRow)
-                    Else
-                        Console.Write(vbCr & New String(" "c, lineLength) & vbCr)
-                    End If
+                    Dim clearLen As Integer = lineLength
+                    Try
+                        clearLen = Math.Min(lineLength, Math.Max(1, Console.WindowWidth - 1))
+                    Catch
+                    End Try
+                    Console.Write(vbCr & New String(" "c, clearLen) & vbCr)
                 Catch
                 Finally
                     RestoreCursorVisible()
@@ -231,15 +240,21 @@
                 Return
             End If
 
+            If _reservedRowsValid AndAlso Console.WindowWidth <> _reservedWindowWidth Then
+                _reservedRowsValid = False
+            End If
+
             SyncLock _progressLock
                 Try
-                    Dim width As Integer = Math.Max(1, Math.Min(Console.WindowWidth, Console.BufferWidth) - 1)
-                    Dim blank As New String(" "c, width)
-                    For i As Integer = 0 To rowCount - 1
-                        Console.SetCursorPosition(0, firstRow + i)
-                        Console.Write(blank)
-                    Next i
-                    Console.SetCursorPosition(0, firstRow)
+                    If _reservedRowsValid Then
+                        Dim width As Integer = Math.Max(1, Math.Min(Console.WindowWidth, Console.BufferWidth) - 1)
+                        Dim blank As New String(" "c, width)
+                        For i As Integer = 0 To rowCount - 1
+                            Console.SetCursorPosition(0, firstRow + i)
+                            Console.Write(blank)
+                        Next i
+                        Console.SetCursorPosition(0, firstRow)
+                    End If
                 Catch
                 Finally
                     RestoreCursorVisible()
