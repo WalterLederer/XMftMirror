@@ -5,3 +5,6 @@ git merge -s ours origin/master -m "Merge origin/master keeping local UTF-8 stat
 # remote call example
 \\hase\xmftmirror\XMftMirror.exe \\hase\c$\__Daten c:\__Daten
 
+# install .net 9 runtime
+winget install Microsoft.DotNet.Runtime.9
+

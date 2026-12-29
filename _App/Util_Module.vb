@@ -119,8 +119,10 @@ Friend Module Util_Module
 
     Public Sub ShowUsage()
         With PublicVars
+            ' Version: {Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3)}
+
             Console.Error.WriteLine($"
-Version: {Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3)}
+Built: { .App} {IO.File.GetLastWriteTime(Environment.ProcessPath):yyyy-MM-dd HH:mm:ss}
 Usage: { .App} <src> <dst> [/{ .VssId}] [/{ .DryRunId}] [/{ .VerifyId}] [/{ .NoParallelId}] [/{ .NoMftId}] [/{ .CompareId}]
 
 ADMIN RIGHTS REQUIRED: {PublicVars.App} must be run as Administrator to read the source drive's MFT.

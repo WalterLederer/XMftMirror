@@ -25,11 +25,13 @@ Namespace ApplyActions
             End If
             If PublicVars.srcEp.IsRemote Then
                 Dim s = $"Source is remote:"
-                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} \\{PublicVars.srcEp.ServerName}\{PublicVars.srcEp.DriveLetter}$")
+                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} \\{PublicVars.srcEp.ServerName}\{PublicVars.srcEp.DriveLetter}$ " &
+                                        "{NameOf(PublicVars.AgentRunId)}:{PublicVars.AgentRunId}")
             End If
             If PublicVars.dstEp.IsRemote Then
                 Dim s = $"Destination is remote:"
-                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} \\{PublicVars.dstEp.ServerName}\{PublicVars.dstEp.DriveLetter}$")
+                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} \\{PublicVars.dstEp.ServerName}\{PublicVars.dstEp.DriveLetter}$  " &
+                                        "{NameOf(PublicVars.AgentRunId)}:{PublicVars.AgentRunId}")
             End If
             If PublicVars.RemoteModeAgentStatus <> "" Then
                 Dim s = $"Remote agent:"
@@ -46,7 +48,7 @@ Namespace ApplyActions
 
             Dim labelApply As String = $"{NameOf(ApplyActions.ApplyDeltas)}:"
             Dim inf = $"{labelApply.PadLeft(Tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)"
-            ConsoleOutput.WriteColored(inf, PublicVars.StatusColor())
+            ConsoleOutput.WriteLineColored(inf, PublicVars.StatusColor())
         End Sub
 
 
