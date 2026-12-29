@@ -44,12 +44,12 @@ Namespace ConsoleOutput
                                 )
             Dim s = $"{GetTimestamp()} [{action}] ""{relativePath}"" -> ERROR: {ex.Message}"
             WriteError(s)
+            PublicVars.ErrorCount += 1
         End Sub
 
         Public Sub WriteError(s As String
                                 )
             WriteLineColored(s, ConsoleColor.Red)
-            PublicVars.ErrorCount += 1
         End Sub
 
         Public Sub WriteInfo(line As String)
