@@ -184,21 +184,7 @@ Friend Module Main_Module
                                                                   )
         swCompare.Stop()
 
-        Dim labelCompare As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
-        PublicVars.DeltaTotal = deltas.Count
-        ConsoleOutput.WriteInfo($"{labelCompare.PadLeft(Tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
-
-        Dim swApply As Stopwatch = Stopwatch.StartNew()
-        ApplyActions.ApplyDeltas(
-                                 srcRoot:=snapshotSrcRoot,
-                                 dstRoot:=sDst,
-                                 deltas:=deltas,
-                                 unchangedBySrcRecord:=unchangedBySrcRecord)
-        swApply.Stop()
-
-        Dim labelApply As String = $"{NameOf(ApplyActions.ApplyDeltas)}:"
-        Dim inf = $"{labelApply.PadLeft(Tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)"
-        ConsoleOutput.WriteColored(inf, PublicVars.StatusColor())
+        ApplyActions.DoApply(snapshotSrcRoot:=snapshotSrcRoot, sDst:=sDst, swCompare:=swCompare, unchangedBySrcRecord:=unchangedBySrcRecord, deltas:=deltas)
     End Sub
 
     Private Function ReadEndpointItems(
