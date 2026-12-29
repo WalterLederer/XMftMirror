@@ -1,5 +1,7 @@
 ﻿
 # resolve merge conflicts by keeping local UTF-8 state and discarding remote changes
-
 git merge -s ours origin/master -m "Merge origin/master keeping local UTF-8 state"
+
+# remote call example
+\\hase\xmftmirror\XMftMirror.exe \\hase\c$\__Daten c:\__Daten
 

@@ -37,14 +37,18 @@ Namespace ConsoleOutput
             Return Not PublicVars.UseDryRun
         End Function
 
-        Public Sub WriteError(
-                              action As MftDecode.ETreeDeltaAction,
-                              relativePath As String,
-                              ex As Exception
-                              )
+        Public Sub WriteErrorEx(
+                                action As MftDecode.ETreeDeltaAction,
+                                relativePath As String,
+                                ex As Exception
+                                )
             Dim s = $"{GetTimestamp()} [{action}] ""{relativePath}"" -> ERROR: {ex.Message}"
-            WriteLineColored(s, ConsoleColor.Red)
+            WriteError(s)
+        End Sub
 
+        Public Sub WriteError(s As String
+                                )
+            WriteLineColored(s, ConsoleColor.Red)
             PublicVars.ErrorCount += 1
         End Sub
 
@@ -125,10 +129,10 @@ Namespace ConsoleOutput
             Dim labelReadDst = $"{id} Dst:"
             Dim labelReadAll = $"{id} S+D:"
 
-            ConsoleOutput.WriteInfo($"{labelReadSrc.PadLeft(tab1TimingOutput)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItemsCount,10:N0} {srcRemoteID}entries) ""{NormalizeDriveOrPath(sSrc)}""")
-            ConsoleOutput.WriteInfo($"{labelReadDst.PadLeft(tab1TimingOutput)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItemsCount,10:N0} {dstRemoteID}entries) ""{NormalizeDriveOrPath(dstDrive)}""")
+            ConsoleOutput.WriteInfo($"{labelReadSrc.PadLeft(Tab1TimingOutput)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItemsCount,10:N0} {srcRemoteID}entries) ""{NormalizeDriveOrPath(sSrc)}""")
+            ConsoleOutput.WriteInfo($"{labelReadDst.PadLeft(Tab1TimingOutput)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItemsCount,10:N0} {dstRemoteID}entries) ""{NormalizeDriveOrPath(dstDrive)}""")
             If Not PublicVars.UseNoParallel Then
-                ConsoleOutput.WriteInfo($"{labelReadAll.PadLeft(tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
+                ConsoleOutput.WriteInfo($"{labelReadAll.PadLeft(Tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
             End If
         End Sub
 

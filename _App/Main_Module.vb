@@ -93,7 +93,7 @@ Friend Module Main_Module
             Dim savedColor As ConsoleColor = Console.ForegroundColor
             Try
                 Console.ForegroundColor = ConsoleColor.Red
-                Console.Error.WriteLine($"Fatal error: {ex.Message}")
+                ConsoleOutput.WriteError($"Fatal error: {ex.Message}")
             Finally
                 Console.ForegroundColor = savedColor
             End Try
@@ -101,7 +101,7 @@ Friend Module Main_Module
         End Try
 
         If PublicVars.ErrorCount > 0 Then
-            Console.Error.WriteLine($"{PublicVars.ErrorCount} error(s) occurred.")
+            ConsoleOutput.WriteError($"{PublicVars.ErrorCount} error(s) occurred.")
             Return 1
         End If
 
