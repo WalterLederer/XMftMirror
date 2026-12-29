@@ -19,6 +19,10 @@ Namespace ApplyActions
 
             PublicVars.DeltaTotal = deltas.Count
 
+            If True Then
+                Dim s As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
+                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
+            End If
             If PublicVars.srcEp.IsRemote Then
                 Dim s = $"Source is remote:"
                 ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} \\{PublicVars.srcEp.ServerName}\{PublicVars.srcEp.DriveLetter}$")
@@ -30,10 +34,6 @@ Namespace ApplyActions
             If PublicVars.RemoteModeAgentStatus <> "" Then
                 Dim s = $"Remote agent:"
                 ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} {PublicVars.RemoteModeAgentStatus}")
-            End If
-            If True Then
-                Dim s As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
-                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
             End If
 
             Dim swApply As Stopwatch = Stopwatch.StartNew()
