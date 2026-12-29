@@ -11,6 +11,9 @@ Friend Module Main_Module
     ''' Returns 0 on success, 1 on argument or per-item errors, and 2 on fatal failures.
     ''' </summary>
     Public Function Main(args As String()) As Integer
+
+        AddHandler Console.CancelKeyPress, Sub(sender, e) ConsoleOutput.RestoreCursorVisible()
+
         ' Handle SCM/service startup immediately before requiring <src> and <dst> arguments.
         If args IsNot Nothing AndAlso args.Length >= 1 Then
             Dim i = 0
