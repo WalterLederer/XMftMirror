@@ -175,14 +175,12 @@
                 End If
                 lastLineLength = text.Length
 
-                Dim col As ConsoleColor = If(PublicVars.ErrorCount > 0, ConsoleColor.Red, ConsoleColor.Green)
-
                 If targetRow >= 0 Then
                     Try
                         Dim savedLeft As Integer = Console.CursorLeft
                         Dim savedTop As Integer = Console.CursorTop
                         Console.SetCursorPosition(0, targetRow)
-                        ConsoleOutput.WriteColored(padded, col)
+                        ConsoleOutput.WriteColored(padded, PublicVars.StatusColor())
                         If Not captureRowOnFirstDraw Then
                             Console.SetCursorPosition(savedLeft, savedTop)
                         End If
@@ -191,7 +189,7 @@
                     End Try
                 End If
 
-                ConsoleOutput.WriteColored(vbCr & padded, col)
+                ConsoleOutput.WriteColored(vbCr & padded, PublicVars.StatusColor())
             End SyncLock
         End Sub
 

@@ -52,6 +52,10 @@ Friend Module Public_Module
         Public Property PipeName As String = RemoteMftPipe_Module.DefaultPipeName
         Public Property RemoteModeAgentStatus As String
 
+        Public Function StatusColor() As ConsoleColor
+            Return If(ErrorCount > 0, ConsoleColor.Red, ConsoleColor.Green)
+        End Function
+
     End Class
 
     ''' <summary>Singleton configuration and state instance for the current process.</summary>

@@ -197,7 +197,8 @@ Friend Module Main_Module
         swApply.Stop()
 
         Dim labelApply As String = $"{NameOf(ApplyActions.ApplyDeltas)}:"
-        ConsoleOutput.WriteInfo($"{labelApply.PadLeft(Tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
+        Dim inf = $"{labelApply.PadLeft(Tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)"
+        ConsoleOutput.WriteColored(inf, PublicVars.StatusColor())
     End Sub
 
     Private Function ReadEndpointItems(
