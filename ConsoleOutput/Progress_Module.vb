@@ -107,9 +107,12 @@
             If Console.IsOutputRedirected Then
                 Return
             End If
-            Dim isInitialZero As Boolean = (doneBytes = 0L AndAlso totalBytes = 0L AndAlso Not progressShown)
+
+            Dim isMultiRow As Boolean = Not captureRowOnFirstDraw
+            Dim isInitialZero As Boolean = (isMultiRow AndAlso doneBytes = 0L AndAlso totalBytes = 0L AndAlso Not progressShown)
             Dim isComplete As Boolean = (totalBytes > 0L AndAlso doneBytes >= totalBytes)
-            If Not isInitialZero AndAlso Not isComplete AndAlso elapsedMs < 1000L Then
+
+            If Not isInitialZero AndAlso Not (isMultiRow AndAlso isComplete) AndAlso elapsedMs < 1000L Then
                 Return
             End If
 
@@ -117,8 +120,8 @@
                 Return
             End If
 
-
             lastUpdateMs = elapsedMs
+
             Dim ratio As Double = If(
                                      totalBytes > 0L,
                                      Math.Min(1.0R, Math.Max(0.0R, CDbl(doneBytes) / CDbl(totalBytes))),
