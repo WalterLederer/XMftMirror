@@ -1,12 +1,5 @@
 ﻿Namespace MftRemote
 
-    ' SCM-Starter (RemoteAgentRunner.vb) inklusive der kleinen Service-Hülle (RunAsOneShotService),
-    ' die du brauchst, damit der Windows Service Control Manager (services.exe auf hase)
-    ' XMftMirror.exe /agent sauber startet, ohne nach 30 Sekunden mit Fehler 1053 abzubrechen.
-    ' Der Grund für die Hülle: Ein Prozess, der per CreateServiceW + StartServiceW gestartet wird,
-    ' muss sich innerhalb weniger Sekunden über StartServiceCtrlDispatcherW beim SCM melden und SERVICE_RUNNING setzen –
-    ' eine normale Konsolen-Main ohne SCM-Handshake würde Windows sonst sofort wieder beenden.
-
     Public Module RemoteAgentRunner_Module
 
         ' Delegaten statisch halten, damit der GC sie während des SCM-Callbacks nicht einsammelt
@@ -15,10 +8,6 @@
         Private _statusHandle As IntPtr = IntPtr.Zero
 
         ''' <summary>
-        ''' Client-Seite: Kopiert die aktuelle Executable nach \\server\ADMIN$\Temp\,
-        ''' startet sie als temporären SYSTEM-Dienst, liest den MFT-Teilbaum über die
-        ''' Named Pipe ein und räumt Dienst und Datei im Finally-Block wieder ab.
-        '''
         ''' Convenience wrapper that runs a one-shot remote MFT scan without VSS, immediately
         ''' disposes the transient session (stopping/removing the remote service and binary),
         ''' and returns the deserialized MFT item dictionary.
@@ -109,7 +98,7 @@
                     .dwControlsAccepted = If(state = SERVICE_RUNNING, SERVICE_ACCEPT_STOP, 0UI),
                     .dwWin32ExitCode = win32ExitCode
                 }
-            SetServiceStatus(_statusHandle, status)
+            Dim ignored = SetServiceStatus(_statusHandle, status)
         End Sub
 
     End Module

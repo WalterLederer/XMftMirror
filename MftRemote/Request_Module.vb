@@ -87,18 +87,21 @@ Namespace MftRemote
                                                          volumeOrDrive:=driveLetter.ToString(),
                                                          onProgress:=reportRemoteProgress)
                         End If
+                        progressSw.Stop()
 
                         ' Status byte 0 = success, followed by shareName and GZip stream.
                         frameWriter.Write(CByte(0))
                         frameWriter.Write(shareName)
                         frameWriter.Flush()
                     End Using
+
                     Dim subset = FilterSubtreeWithAncestors(allItems, subFolder)
                     Using gzip As New GZipStream(pipe, CompressionLevel.Fastest, leaveOpen:=True)
                         Using bw As New BinaryWriter(gzip, Encoding.UTF8, leaveOpen:=True)
                             WriteMftDictionary(bw, subset)
                         End Using
                     End Using
+
                     pipe.Flush()
                     pipe.WaitForPipeDrain()
                     If vssShare IsNot Nothing Then
@@ -107,6 +110,7 @@ Namespace MftRemote
                         Catch ex As IOException
                         End Try
                     End If
+
                 Catch ex As Exception
                     Dim details As String = $"{ex.GetType().Name}: {ex.Message}"
                     ConsoleOutput.WriteAgentLog(details)
@@ -157,10 +161,10 @@ Namespace MftRemote
             Next item
         End Sub
 
-        '''
+        ''' <summary>
         ''' Keeps only items beneath subFolder plus the ancestor folder chain back to
         ''' NTFS_ROOT_FRN (5) so ResolveFolderRecordIndex works identically on the client.
-        '''
+        ''' </summary>
         Private Function FilterSubtreeWithAncestors(
                                                     allItems As Dictionary(Of ULong, MftDecode.MftItem_),
                                                     subFolder As String
@@ -179,6 +183,7 @@ Namespace MftRemote
                 If item.RecordIndex = PublicVars.NTFS_ROOT_FRN OrElse item.Links Is Nothing Then
                     Continue For
                 End If
+
                 For Each link In item.Links
                     If link.ParentIndex = item.RecordIndex Then
                         Continue For
@@ -191,6 +196,7 @@ Namespace MftRemote
                     list.Add(item.RecordIndex)
                 Next link
             Next item
+
             Dim selected As New Dictionary(Of ULong, MftDecode.MftItem_)()
             Dim currentDirId As ULong = PublicVars.NTFS_ROOT_FRN
 
@@ -200,6 +206,7 @@ Namespace MftRemote
                 If Not childrenByParent.TryGetValue(currentDirId, kids) Then
                     Return selected
                 End If
+
                 Dim nextDirId As ULong = 0UL
                 For Each kidId In kids
                     Dim kid = allItems(kidId)
@@ -211,6 +218,7 @@ Namespace MftRemote
                         Exit For
                     End If
                 Next kidId
+
                 If nextDirId = 0UL Then
                     Return selected
                 End If
@@ -226,6 +234,7 @@ Namespace MftRemote
                 If Not childrenByParent.TryGetValue(dirId, kids) Then
                     Continue While
                 End If
+
                 For Each kidId In kids
                     Dim kid = allItems(kidId)
                     If Not selected.ContainsKey(kidId) Then
@@ -236,6 +245,7 @@ Namespace MftRemote
                     End If
                 Next kidId
             End While
+
             Return selected
         End Function
 

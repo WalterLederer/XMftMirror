@@ -31,9 +31,6 @@ Namespace MftRemote
                 Throw New InvalidOperationException("Unable to determine the current executable path via Environment.ProcessPath.")
             End If
 
-            Dim remoteUncExe As String = $"\\{host}\ADMIN$\Temp\{PublicVars.App}\{PublicVars.RemoteExeFileName}"
-            Dim remoteLocalCmd As String = $"""%SystemRoot%\Temp\{PublicVars.RemoteExeFileName}"" /agent {PublicVars.AgentRunId}"
-
             ' Connect to the remote Service Control Manager before touching the remote binary
             ' so any leftover service instance can be stopped and released first.
             Dim scm As IntPtr = OpenSCManagerW(host, Nothing, SC_MANAGER_CONNECT Or SC_MANAGER_CREATE_SERVICE)
@@ -62,11 +59,11 @@ Namespace MftRemote
             Dim lastCopyEx As Exception = Nothing
             Dim remoteUncTempDir As String = Nothing
             Dim usedPermanentShare As Boolean = False
+            Dim remoteLocalCmd As String = Nothing
 
             For attempt As Integer = 1 To 10
                 Try
-                    usedPermanentShare = PrepareRemoteExe(host:=host, localExe:=localExe, remoteUncTempDir:=remoteUncTempDir,
-                                                          remoteLocalCmd:=remoteLocalCmd)
+                    usedPermanentShare = PrepareRemoteExe(host:=host, localExe:=localExe, remoteUncTempDir:=remoteUncTempDir, remoteLocalCmd:=remoteLocalCmd)
                     copied = True
                     Exit For
 

@@ -21,7 +21,8 @@ Friend Module Main_Module
 
             If firstFlag = PublicVars.AgentId Then
                 If args.Length >= 2 AndAlso Not String.IsNullOrWhiteSpace(args(1)) Then
-                    PublicVars.AgentRunId = args(1).Trim().Trim(""""c)
+                    Dim id = args(1).Trim().Trim(""""c)
+                    PublicVars.AgentRunId = IO.Path.GetFileName(id)
                     MftRemote.RunAsOneShotService()
                     Return 0
                 End If

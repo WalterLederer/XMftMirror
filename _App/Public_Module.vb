@@ -51,11 +51,30 @@ Friend Module Public_Module
             Return $"{App}.exe"
         End Function
 
-        Public Function AgentLogPath() As String
-            ' AgentRunId is set to a unique value for each run, so the log file is guaranteed to be unique and not collide with other runs.
-            ' AgentRunId is set in Main_Module.vb before calling RunAsOneShotService(), so it is guaranteed to be set before this function is called.
-            Return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp", $"{AgentRunId}.log")
+        Public Function LocalAgentLogPath() As String
+            Dim safeId As String = IO.Path.GetFileName(AgentRunId)
+            Return Path.Combine(
+                                Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                                "Temp",
+                                $"{safeId}.log")
         End Function
+
+        Public Function RemoteAgentLogPath(host As String) As String
+            Dim safeId As String = IO.Path.GetFileName(AgentRunId)
+            Return Path.Combine($"\\{host}\ADMIN$\Temp", $"{safeId}.log")
+        End Function
+
+        ' Public Function ReadRemoteAgentLogTail(host As String) As String
+        '    Try
+        '        Dim uncLog As String = RemoteAgentLogPath(host)
+        '        If File.Exists(uncLog) Then
+        '            Dim lines = File.ReadAllLines(uncLog, Encoding.UTF8)
+        '            Return String.Join(Environment.NewLine, lines.Skip(Math.Max(0, lines.Length - 10)))
+        '        End If
+        '    Catch
+        '    End Try
+        '    Return String.Empty
+        ' End Function
 
         Public Function StatusColor() As ConsoleColor
             Return If(ErrorCount > 0, ConsoleColor.Red, ConsoleColor.Green)

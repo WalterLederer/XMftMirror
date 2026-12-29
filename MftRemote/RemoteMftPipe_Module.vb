@@ -14,12 +14,10 @@ Namespace MftRemote
     ''' </summary>
     Public Module RemoteMftPipe_Module
 
-        Public Const DefaultPipeName As String = "XMftMirror"
-
         Friend ReadOnly Property ProtocolMagic As UInteger = &H4D465431UI                          ' ASCII "MFT1"
 
         ''' <summary>
-        ''' Client entry point: connects to \\serverName\pipe\PipeName, sends the scan request
+        ''' Client entry point: connects to \serverName\pipe\<AgentRunId>, sends the scan request
         ''' (driveLetter, subFolder, useVss), forwards any live progress frames (type 2), reads
         ''' the status byte (0 = success, 1 = error) and temporary VSS share name, and
         ''' deserializes the GZip-compressed MFT dictionary.
@@ -110,28 +108,17 @@ Namespace MftRemote
             End Try
         End Function
 
-        Public Function ReadRemoteAgentLogTail(host As String) As String
-            Try
-                Dim uncLog As String = $"\\{host}\ADMIN$\Temp\XMftMirrorAgent.log"
-                If File.Exists(uncLog) Then
-                    Dim lines = File.ReadAllLines(uncLog, Encoding.UTF8)
-                    Return String.Join(Environment.NewLine, lines.Skip(Math.Max(0, lines.Length - 10)))
-                End If
-            Catch
-            End Try
-            Return String.Empty
-        End Function
-
-        '''
+        ''' <summary>
         ''' Convenience wrapper that performs a single non-VSS remote scan using the exact
         ''' same wire protocol and header handling as OpenRemoteSession.
-        '''
+        ''' <summary>
         Public Function FetchRemoteMft(
                                        serverName As String,
                                        driveLetter As Char,
                                        subFolder As String,
                                        Optional connectTimeoutMs As Integer = 15000
                                        ) As Dictionary(Of ULong, MftDecode.MftItem_)
+
             Using session As RemoteScanSession_ = OpenRemoteSession(
                                                                     serverName,
                                                                     driveLetter,

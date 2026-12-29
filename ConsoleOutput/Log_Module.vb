@@ -184,13 +184,13 @@ Namespace ConsoleOutput
                        "(System / Application) for service startup errors."
             End If
 
-            Return $"Check '{PublicVars.AgentLogPath}' for details."
+            Return $"Check '{PublicVars.LocalAgentLogPath}' for details."
         End Function
 
         Public Sub WriteAgentLog(message As String)
             Try
                 Dim line As String = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}{Environment.NewLine}"
-                IO.File.AppendAllText(PublicVars.AgentLogPath, line, Encoding.UTF8)
+                IO.File.AppendAllText(PublicVars.LocalAgentLogPath, line, Encoding.UTF8)
             Catch
                 ' Never let diagnostic logging mask the real agent exception.
             End Try
