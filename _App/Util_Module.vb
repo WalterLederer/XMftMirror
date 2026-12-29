@@ -78,9 +78,6 @@ Friend Module Util_Module
         If Not PublicVars.UseNoParallel Then
             ConsoleOutput.WriteInfo($"{labelReadAll.PadLeft(Tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
         End If
-        If PublicVars.RemoteModeAgentStatus <> "" Then
-            ConsoleOutput.WriteInfo($"Remote agent status: {PublicVars.RemoteModeAgentStatus}")
-        End If
     End Sub
 
 

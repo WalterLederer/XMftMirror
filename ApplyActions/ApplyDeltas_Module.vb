@@ -18,10 +18,13 @@ Namespace ApplyActions
                            )
 
             If PublicVars.srcEp.IsRemote Then
-                ConsoleOutput.WriteInfo($"Source is remote: \\{ PublicVars.srcEp.ServerName}\{ PublicVars.srcEp.DriveLetter}$")
+                ConsoleOutput.WriteInfo($"Source is remote: \\{ PublicVars.srcEp.ServerName}\{ PublicVars.srcEp.DriveLetter}$".PadLeft(Tab1TimingOutput))
             End If
             If PublicVars.dstEp.IsRemote Then
-                ConsoleOutput.WriteInfo($"Destination is remote: \\{ PublicVars.dstEp.ServerName}\{ PublicVars.dstEp.DriveLetter}$")
+                ConsoleOutput.WriteInfo($"Destination is remote: \\{ PublicVars.dstEp.ServerName}\{ PublicVars.dstEp.DriveLetter}$".PadLeft(Tab1TimingOutput))
+            End If
+            If PublicVars.RemoteModeAgentStatus <> "" Then
+                ConsoleOutput.WriteInfo($"Remote agent: {PublicVars.RemoteModeAgentStatus}".PadLeft(Tab1TimingOutput))
             End If
 
             Dim labelCompare As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
