@@ -1,4 +1,5 @@
-﻿Imports XMftMirror.MftRemote
+﻿Imports System.IO
+Imports XMftMirror.MftRemote
 
 ''' <summary>
 ''' Holds process-wide runtime options, progress counters, and remote named-pipe settings
@@ -9,6 +10,12 @@ Friend Module Public_Module
     Friend NotInheritable Class PublicVars_
 
         Public ReadOnly App As String = "XMftMirror"
+        Public ReadOnly Property AgentLogPath As String = Path.Combine(
+                                                                       Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                                                                       "Temp",
+                                                                       "XMftMirrorAgent.log")
+        Public ReadOnly Property PathSeparator As Char() = New Char() {"\"c, "/"c}
+        Public ReadOnly Property NTFS_ROOT_FRN As ULong = 5UL
 
         Public srcEp As MftRemote.MirrorEndpoint_ = Nothing
         Public dstEp As MftRemote.MirrorEndpoint_ = Nothing
@@ -24,6 +31,14 @@ Friend Module Public_Module
         Public Property ErrorCount As Integer = 0
 
         ' Command-line options.
+        Public ReadOnly Property Vss As String = "VSS"
+        Public ReadOnly Property DryRun As String = "DRYRUN"
+        Public ReadOnly Property Verify As String = "VERIFY"
+        Public ReadOnly Property Agent As String = "AGENT"
+        Public ReadOnly Property NoParallel As String = "NOPARALLEL"
+        Public ReadOnly Property Compare As String = "COMPARE"
+        Public ReadOnly Property NoMft As String = "NOMFT"
+
         Public Property UseDryRun As Boolean
         Public Property UseVerify As Boolean
         Public Property UseVSS As Boolean

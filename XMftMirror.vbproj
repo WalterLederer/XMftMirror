@@ -7,9 +7,16 @@
     <OptionStrict>On</OptionStrict>
     <OptionCompare>Text</OptionCompare>
   </PropertyGroup>
+  <ItemGroup>
+    <None Remove="Doc\__ki dump.txt" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="System.Management" Version="10.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Doc\" />
   </ItemGroup>
 
 </Project>

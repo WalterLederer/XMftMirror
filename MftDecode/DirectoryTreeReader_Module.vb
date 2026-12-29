@@ -9,9 +9,6 @@ Namespace MftDecode
     ''' </summary>
     Public Module DirectoryTreeReader_Module
 
-        Private Const NTFS_ROOT_FRN As ULong = 5UL
-        Private ReadOnly _separator As Char() = New Char() {"\"c, "/"c}
-
         ''' <summary>
         ''' Enumerates rootPath recursively without descending into reparse points and anchors
         ''' the resulting tree beneath subFolder under NTFS_ROOT_FRN (5).
@@ -26,9 +23,9 @@ Namespace MftDecode
 
             ' Create synthetic ancestor folder nodes from NTFS_ROOT_FRN (5) down to subFolder
             ' so MftTreeDiff_Module.ResolveFolderRecordIndex locates the root identically.
-            Dim currentParentId As ULong = NTFS_ROOT_FRN
+            Dim currentParentId As ULong = PublicVars.NTFS_ROOT_FRN
             Dim segments As String() = If(subFolder, String.Empty).Split(
-                                                                         _separator,
+                                                                         PublicVars.PathSeparator,
                                                                          StringSplitOptions.RemoveEmptyEntries)
 
             For Each seg As String In segments

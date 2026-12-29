@@ -17,7 +17,8 @@ Namespace MftRemote
                                              serverName As String,
                                              driveLetter As Char,
                                              subFolder As String,
-                                             useVss As Boolean
+                                             useVss As Boolean,
+                                             Optional onProgress As Action(Of Long, Long) = Nothing
                                              ) As RemoteScanSession_
 
             ' Normalize host name (strip leading backslashes if a UNC prefix was passed).
@@ -30,8 +31,8 @@ Namespace MftRemote
                 Throw New InvalidOperationException("Unable to determine the current executable path via Environment.ProcessPath.")
             End If
 
-            Dim remoteUncExe As String = $"\\{host}\ADMIN$\Temp\{PublicVars.App}\{_remoteExeFileName}"
-            Dim remoteLocalCmd As String = $"""%SystemRoot%\Temp\{_remoteExeFileName}"" --agent"
+            Dim remoteUncExe As String = $"\\{host}\ADMIN$\Temp\{PublicVars.App}\{remoteExeFileName}"
+            Dim remoteLocalCmd As String = $"""%SystemRoot%\Temp\{remoteExeFileName}"" --agent"
 
             ' Connect to the remote Service Control Manager before touching the remote binary
             ' so any leftover service instance can be stopped and released first.
@@ -39,12 +40,12 @@ Namespace MftRemote
             If scm = IntPtr.Zero Then
                 Dim err = Marshal.GetLastWin32Error()
                 Dim message As String = New Win32Exception(err).Message
-                Dim hint As String = GetRemoteTroubleshootingHint(host, message, err)
+                Dim hint As String = ConsoleOutput.GetRemoteTroubleshootingHint(host, message, err)
                 Throw New Win32Exception(err, $"OpenSCManagerW failed on '\\{host}'. {hint}")
             End If
 
             ' Stop and mark any leftover service entry before replacing the binary on disk.
-            Dim stale As IntPtr = OpenServiceW(scm, _agentServiceName, SERVICE_ALL_ACCESS)
+            Dim stale As IntPtr = OpenServiceW(scm, AgentServiceName, SERVICE_ALL_ACCESS)
             If stale <> IntPtr.Zero Then
                 Try
                     Dim ignored As SERVICE_STATUS_ = Nothing
@@ -86,7 +87,7 @@ Namespace MftRemote
                 CloseServiceHandle(scm)
                 Dim lastMsg As String = If(lastCopyEx IsNot Nothing, lastCopyEx.Message, "Unknown copy failure.")
                 Dim win32Code As Integer = If(lastCopyEx IsNot Nothing, lastCopyEx.HResult And &HFFFF, 0)
-                Dim copyHint As String = GetRemoteTroubleshootingHint(host, lastMsg, win32Code)
+                Dim copyHint As String = ConsoleOutput.GetRemoteTroubleshootingHint(host, lastMsg, win32Code)
                 Throw New IOException(
                                       $"Failed to copy agent binary to '\\{host}': {lastMsg}{Environment.NewLine}{copyHint}",
                                       lastCopyEx)
@@ -101,7 +102,7 @@ Namespace MftRemote
             For attempt As Integer = 1 To 10
                 svc = CreateServiceW(
                                      scm,
-                                     _agentServiceName,
+                                     AgentServiceName,
                                      "XMftMirror Transient MFT Agent",
                                      SERVICE_ALL_ACCESS,
                                      SERVICE_WIN32_OWN_PROCESS,
@@ -138,7 +139,7 @@ Namespace MftRemote
                 End If
 
                 Dim message As String = New Win32Exception(lastCreateError).Message
-                Dim hint As String = GetRemoteTroubleshootingHint(host, message, lastCreateError)
+                Dim hint As String = ConsoleOutput.GetRemoteTroubleshootingHint(host, message, lastCreateError)
                 Throw New Win32Exception(lastCreateError, $"CreateServiceW failed on '\\{host}'. {hint}")
             End If
 
@@ -184,7 +185,7 @@ Namespace MftRemote
                 If Not StartServiceW(svc, 0UI, IntPtr.Zero) Then
                     Dim startErr As Integer = Marshal.GetLastWin32Error()
                     Dim startMsg As String = New Win32Exception(startErr).Message
-                    Dim startHint As String = GetRemoteTroubleshootingHint(host, startMsg, startErr)
+                    Dim startHint As String = ConsoleOutput.GetRemoteTroubleshootingHint(host, startMsg, startErr)
                     Throw New Win32Exception(startErr, $"StartServiceW failed on '\\{host}': {startMsg}{Environment.NewLine}{startHint}")
                 End If
 
@@ -195,6 +196,7 @@ Namespace MftRemote
                                          driveLetter,
                                          subFolder,
                                          useVss,
+                                         onProgress:=onProgress,
                                          connectTimeoutMs:=20000,
                                          onDisposeCleanup:=cleanup)
             Catch
