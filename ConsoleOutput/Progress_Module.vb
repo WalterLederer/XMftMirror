@@ -195,14 +195,14 @@
                         Dim savedLeft As Integer = Console.CursorLeft
                         Dim savedTop As Integer = Console.CursorTop
                         Console.SetCursorPosition(0, targetRow)
-                        Console.Write(padded)
+                        WriteColored(padded, PublicVars.StatusColor())
                         Console.SetCursorPosition(savedLeft, Math.Min(savedTop, Console.BufferHeight - 1))
                         Return
                     Catch
                     End Try
                 End If
 
-                ConsoleOutput.WriteColored(vbCr & padded, PublicVars.StatusColor())
+                WriteColored(vbCr & padded, PublicVars.StatusColor())
             End SyncLock
         End Sub
 
