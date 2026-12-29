@@ -17,19 +17,24 @@ Namespace ApplyActions
                            deltas As List(Of MftDecode.TreeDeltaItem_)
                            )
 
+            PublicVars.DeltaTotal = deltas.Count
+
             If PublicVars.srcEp.IsRemote Then
-                ConsoleOutput.WriteInfo($"Source is remote: \\{ PublicVars.srcEp.ServerName}\{ PublicVars.srcEp.DriveLetter}$".PadLeft(Tab1TimingOutput))
+                Dim s = $"Source is remote:"
+                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} \\{PublicVars.srcEp.ServerName}\{PublicVars.srcEp.DriveLetter}$")
             End If
             If PublicVars.dstEp.IsRemote Then
-                ConsoleOutput.WriteInfo($"Destination is remote: \\{ PublicVars.dstEp.ServerName}\{ PublicVars.dstEp.DriveLetter}$".PadLeft(Tab1TimingOutput))
+                Dim s = $"Destination is remote:"
+                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} \\{PublicVars.dstEp.ServerName}\{PublicVars.dstEp.DriveLetter}$")
             End If
             If PublicVars.RemoteModeAgentStatus <> "" Then
-                ConsoleOutput.WriteInfo($"Remote agent: {PublicVars.RemoteModeAgentStatus}".PadLeft(Tab1TimingOutput))
+                Dim s = $"Remote agent:"
+                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} {PublicVars.RemoteModeAgentStatus}")
             End If
-
-            Dim labelCompare As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
-            PublicVars.DeltaTotal = deltas.Count
-            ConsoleOutput.WriteInfo($"{labelCompare.PadLeft(Tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
+            If True Then
+                Dim s As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
+                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
+            End If
 
             Dim swApply As Stopwatch = Stopwatch.StartNew()
             ApplyActions.ApplyDeltas(
