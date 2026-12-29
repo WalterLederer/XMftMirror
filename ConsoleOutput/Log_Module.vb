@@ -74,7 +74,7 @@ Namespace ConsoleOutput
                 s = $"{value:0.00} {units(unitIndex)}"
             End If
 
-            Return s.PadLeft(9)
+            Return s.PadLeft(10)
         End Function
 
         Private Function GetTimestamp() As String
