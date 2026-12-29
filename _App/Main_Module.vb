@@ -21,7 +21,7 @@ Friend Module Main_Module
 
             If firstFlag = PublicVars.AgentId Then
                 If args.Length >= 2 AndAlso Not String.IsNullOrWhiteSpace(args(1)) Then
-                    PublicVars.AgentRunId = args(1).Trim()
+                    PublicVars.AgentRunId = args(1).Trim().Trim(""""c)
                     MftRemote.RunAsOneShotService()
                     Return 0
                 End If
@@ -52,6 +52,11 @@ Friend Module Main_Module
             ' when the transient agent opens the volume or snapshot.
             If Not .srcEp.IsRemote AndAlso Not IO.Directory.Exists(.srcEp.CopyRoot) Then
                 Console.Error.WriteLine($"Source directory ""{ .srcEp.CopyRoot}"" does not exist.")
+                Return 1
+            End If
+
+            If .srcEp.IsRemote AndAlso .dstEp.IsRemote Then
+                Console.Error.WriteLine($"Source and Destination cannot be both remote")
                 Return 1
             End If
 

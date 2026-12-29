@@ -91,18 +91,17 @@ Namespace MftRemote
                                          ByRef remoteLocalCmd As String
                                          ) As Boolean
 
-            Dim shareName As String = Path.GetFileNameWithoutExtension(PublicVars.App)
             Dim exeFilename As String = Path.GetFileName(localExe)
             Dim localExeOnRemote As String = Nothing
 
-            If TryResolveShareExe(host, shareName, exeFilename, localExeOnRemote) Then
+            If TryResolveShareExe(host, PublicVars.App, exeFilename, localExeOnRemote) Then
                 remoteUncTempDir = Nothing
                 remoteLocalCmd = $"""{localExeOnRemote}"" /agent {PublicVars.AgentRunId}"
-                PublicVars.RemoteModeAgentStatus = $"Using existing share '\\{host}\{shareName}' with agent executable '{localExeOnRemote}'."
+                PublicVars.RemoteModeAgentStatus = $"Using existing share '\\{host}\{PublicVars.App}' with agent executable '{localExeOnRemote}'."
                 Return True
             End If
 
-            remoteUncTempDir = $"\\{host}\ADMIN$\Temp\{shareName}"
+            remoteUncTempDir = $"\\{host}\ADMIN$\Temp\{PublicVars.AgentRunId}"
 
             Dim adminPtr As IntPtr = IntPtr.Zero
             If NetShareGetInfo($"\\{host}", "ADMIN$", 2, adminPtr) <> 0 OrElse adminPtr = IntPtr.Zero Then
@@ -120,7 +119,7 @@ Namespace MftRemote
                 Dim ret = NetApiBufferFree(adminPtr)
             End Try
 
-            remoteLocalCmd = $"""{Path.Combine(adminDir, "Temp", shareName, exeFilename)}"" /agent {PublicVars.AgentRunId}"
+            remoteLocalCmd = $"""{Path.Combine(adminDir, "Temp", PublicVars.AgentRunId, exeFilename)}"" /agent {PublicVars.AgentRunId}"
 
             Dim srcDir As String = Path.GetDirectoryName(localExe)
             If String.IsNullOrEmpty(srcDir) Then
