@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Remove="Doc\__ki dump.txt" />
+    <None Remove="Doc\__verbose_infos.txt" />
   </ItemGroup>
 
   <ItemGroup>
