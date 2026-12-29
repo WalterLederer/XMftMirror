@@ -96,22 +96,23 @@
                                    captureRowOnFirstDraw As Boolean
                                    )
 
+            Dim elapsedMs As Long = totalSw.ElapsedMilliseconds
+
             If Console.IsOutputRedirected Then
                 Return
             End If
-
-            Dim elapsedMs As Long = totalSw.ElapsedMilliseconds
             Dim isInitialZero As Boolean = (doneBytes = 0L AndAlso totalBytes = 0L AndAlso Not progressShown)
-            If Not isInitialZero AndAlso elapsedMs < 1000L Then
+            Dim isComplete As Boolean = (totalBytes > 0L AndAlso doneBytes >= totalBytes)
+            If Not isInitialZero AndAlso Not isComplete AndAlso elapsedMs < 1000L Then
                 Return
             End If
 
-            If progressShown AndAlso (elapsedMs - lastUpdateMs) < 200L Then
+            If progressShown AndAlso Not isComplete AndAlso (elapsedMs - lastUpdateMs) < 200L Then
                 Return
             End If
+
 
             lastUpdateMs = elapsedMs
-
             Dim ratio As Double = If(
                                      totalBytes > 0L,
                                      Math.Min(1.0R, Math.Max(0.0R, CDbl(doneBytes) / CDbl(totalBytes))),
@@ -174,12 +175,14 @@
                 End If
                 lastLineLength = text.Length
 
+                Dim col As ConsoleColor = If(PublicVars.ErrorCount > 0, ConsoleColor.Red, ConsoleColor.Green)
+
                 If targetRow >= 0 Then
                     Try
                         Dim savedLeft As Integer = Console.CursorLeft
                         Dim savedTop As Integer = Console.CursorTop
                         Console.SetCursorPosition(0, targetRow)
-                        Console.Write(padded)
+                        ConsoleOutput.WriteColored(padded, col)
                         If Not captureRowOnFirstDraw Then
                             Console.SetCursorPosition(savedLeft, savedTop)
                         End If
@@ -188,7 +191,7 @@
                     End Try
                 End If
 
-                Console.Write(vbCr & padded)
+                ConsoleOutput.WriteColored(vbCr & padded, col)
             End SyncLock
         End Sub
 
