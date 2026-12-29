@@ -100,7 +100,11 @@ Namespace MftDecode
                 ElseIf Not dstIsRemote AndAlso dUpper = dstUpper AndAlso dstItems IsNot Nothing Then
                     driveItems = dstItems
                 Else
-                    driveItems = LinearMftParser_Module.ReadMft(dUpper.ToString())
+                    Const count = 1
+                    Dim row = ConsoleOutput.ReserveProgressRows(count)
+                    Dim sw As New Stopwatch
+                    driveItems = LinearMftParser_Module.ReadMftWithProgress(phase:="MftLookup", volumeOrDrive:=dUpper.ToString(), rowIndex:=row, sw:=sw)
+                    ConsoleOutput.ReleaseProgressRows(firstRow:=row, rowCount:=count)
                 End If
 
                 Dim excludedRoots As New HashSet(Of ULong)()
