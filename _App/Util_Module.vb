@@ -98,19 +98,19 @@ Friend Module Util_Module
 
             With PublicVars
                 Select Case opt
-                    Case .Vss
+                    Case .VssId
                         .UseVSS = True
-                    Case .DryRun
+                    Case .DryRunId
                         .UseDryRun = True
-                    Case .Verify
+                    Case .VerifyId
                         .UseVerify = True
-                    Case .Agent
+                    Case .AgentId
                         .UseRemoteModeAgent = True
-                    Case .NoParallel
+                    Case .NoParallelId
                         .UseNoParallel = True
-                    Case .Compare
+                    Case .CompareId
                         .UseCompareContent = True
-                    Case .NoMft
+                    Case .NoMftId
                         .UseNoMft = True
                 End Select
             End With
@@ -120,20 +120,20 @@ Friend Module Util_Module
     Public Sub ShowUsage()
         With PublicVars
             Console.Error.WriteLine($"
-Usage: { .App} <src> <dst> [/{ .Vss}] [/{ .DryRun}] [/{ .Verify}] [/{ .NoParallel}] [/{ .NoMft}] [/{ .Compare}]
+Usage: { .App} <src> <dst> [/{ .VssId}] [/{ .DryRunId}] [/{ .VerifyId}] [/{ .NoParallelId}] [/{ .NoMftId}] [/{ .CompareId}]
 
 ADMIN RIGHTS REQUIRED: {PublicVars.App} must be run as Administrator to read the source drive's MFT.
 
-    /{ .Vss}        Use Volume Shadow Copy Service (VSS) to read the source drive.
-    /{ .DryRun}     Show what would be done, but do not actually copy or delete files.
-    /{ .Verify}     Verify copied files by comparing their contents (slower, but safer).
-    /{ .NoParallel} Do not read source and destination MFTs in parallel (useful for debugging).
-    /{ .NoMft}      Skip reading the $MFT tables and compare files by path and content only (slower, but works on non-NTFS volumes).
-    /{ .Compare}    Compare source and destination files without making changes (includes content comparison).
+    /{ .VssId}        Use Volume Shadow Copy Service (VSS) to read the source drive.
+    /{ .DryRunId}     Show what would be done, but do not actually copy or delete files.
+    /{ .VerifyId}     Verify copied files by comparing their contents (slower, but safer).
+    /{ .NoParallelId} Do not read source and destination MFTs in parallel (useful for debugging).
+    /{ .NoMftId}      Skip reading the $MFT tables and compare files by path and content only (slower, but works on non-NTFS volumes).
+    /{ .CompareId}    Compare source and destination files without making changes (includes content comparison).
 
-    /{ .Agent}      INTERNAL USE ONLY: Service/agent mode for remote MFT scanning.
+    /{ .AgentId} <id>  INTERNAL USE ONLY: Service/agent mode for remote MFT scanning.
 
-Example: {PublicVars.App} C:\__Daten M:\__Daten /{ .Vss} /{ .Verify}
+Example: {PublicVars.App} C:\__Daten M:\__Daten /{ .VssId} /{ .VerifyId}
 ")
         End With
     End Sub

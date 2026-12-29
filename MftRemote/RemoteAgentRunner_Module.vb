@@ -2,7 +2,7 @@
 
     ' SCM-Starter (RemoteAgentRunner.vb) inklusive der kleinen Service-Hülle (RunAsOneShotService),
     ' die du brauchst, damit der Windows Service Control Manager (services.exe auf hase)
-    ' XMftMirror.exe --agent sauber startet, ohne nach 30 Sekunden mit Fehler 1053 abzubrechen.
+    ' XMftMirror.exe /agent sauber startet, ohne nach 30 Sekunden mit Fehler 1053 abzubrechen.
     ' Der Grund für die Hülle: Ein Prozess, der per CreateServiceW + StartServiceW gestartet wird,
     ' muss sich innerhalb weniger Sekunden über StartServiceCtrlDispatcherW beim SCM melden und SERVICE_RUNNING setzen –
     ' eine normale Konsolen-Main ohne SCM-Handshake würde Windows sonst sofort wieder beenden.
@@ -37,11 +37,12 @@
         End Function
 
         ''' <summary>
-        ''' Server-side entry point invoked when the executable is launched with "--agent".
+        ''' Server-side entry point invoked when the executable is launched with "/agent".
         ''' Connects to the Windows Service Control Manager (SCM) to handle one named-pipe
         ''' scan request and exits; falls back to direct execution when run interactively.
         ''' </summary>
         Public Sub RunAsOneShotService()
+
             ' Pin callback delegates in module-level fields so the garbage collector cannot
             ' relocate or collect them while native SCM code holds function pointers to them.
             _serviceMainDelegate = AddressOf ServiceMain
@@ -49,7 +50,7 @@
 
             Dim table =
                         {
-                            New SERVICE_TABLE_ENTRYW_ With {.lpServiceName = AgentServiceName, .lpServiceProc = _serviceMainDelegate},
+                            New SERVICE_TABLE_ENTRYW_ With {.lpServiceName = PublicVars.AgentRunId, .lpServiceProc = _serviceMainDelegate},
                             New SERVICE_TABLE_ENTRYW_ With {.lpServiceName = Nothing, .lpServiceProc = Nothing}
                         }
 
@@ -66,7 +67,7 @@
         ''' and transitions cleanly to SERVICE_STOPPED on completion.
         ''' </summary>
         Private Sub ServiceMain(dwArgc As UInteger, lpszArgv As IntPtr)
-            _statusHandle = RegisterServiceCtrlHandlerW(AgentServiceName, _ctrlHandlerDelegate)
+            _statusHandle = RegisterServiceCtrlHandlerW(PublicVars.AgentRunId, _ctrlHandlerDelegate)
             ReportStatus(SERVICE_RUNNING, 0UI)
 
             Dim exitCode As UInteger = 0UI

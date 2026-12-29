@@ -36,7 +36,7 @@ Namespace ApplyActions
             Next item
 
             Dim labelCompare = "Compare summary:"
-            ConsoleOutput.WriteInfo($"{labelCompare.PadLeft(tab1TimingOutput)} {_checkedFiles:N0} files checked, " &
+            ConsoleOutput.WriteInfo($"{labelCompare.PadLeft(Tab1TimingOutput)} {_checkedFiles:N0} files checked, " &
                                     $"{ConsoleOutput.FormatFileSize(_totalBytesCompared)} read per side, {_mismatchCount:N0} mismatch(es)")
         End Sub
 
@@ -132,7 +132,7 @@ Namespace ApplyActions
                 sw.Stop()
                 phaseSw.Stop()
                 If progressShown Then
-                    ConsoleOutput.ClearProgressLine(lastLineLength, progressRow:=progressRow)
+                    ConsoleOutput.ClearProgressLine(lastLineLength)
                 End If
             End Try
 

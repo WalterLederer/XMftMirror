@@ -40,7 +40,7 @@ Namespace MftRemote
 
             Dim pipe As New NamedPipeClientStream(
                                                   host,
-                                                  PublicVars.PipeName,
+                                                  PublicVars.AgentRunId,
                                                   PipeDirection.InOut,
                                                   PipeOptions.None,
                                                   TokenImpersonationLevel.Impersonation)

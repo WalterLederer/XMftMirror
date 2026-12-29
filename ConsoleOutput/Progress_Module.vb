@@ -216,7 +216,7 @@
             Return String.Concat("...", text.AsSpan(text.Length - (maxLen - 3)))
         End Function
 
-        Friend Sub ClearProgressLine(lineLength As Integer, progressRow As Integer)
+        Friend Sub ClearProgressLine(lineLength As Integer)
             If lineLength <= 0 Then
                 RestoreCursorVisible()
                 Return

@@ -6,7 +6,7 @@ Friend Module Main_Module
     Public ReadOnly Property Tab1TimingOutput As Integer = 20
 
     ''' <summary>
-    ''' Parses CLI arguments, handles one-shot remote agent startup (--agent), validates
+    ''' Parses CLI arguments, handles one-shot remote agent startup (/agent), validates
     ''' source and destination endpoints, and runs the mirror pipeline.
     ''' Returns 0 on success, 1 on argument or per-item errors, and 2 on fatal failures.
     ''' </summary>
@@ -19,12 +19,14 @@ Friend Module Main_Module
             Dim i = 0
             Dim firstFlag = GetOptionI(args, i)
 
-            If firstFlag = PublicVars.Agent Then
+            If firstFlag = PublicVars.AgentId Then
                 If args.Length >= 2 AndAlso Not String.IsNullOrWhiteSpace(args(1)) Then
-                    PublicVars.PipeName = args(1).Trim()
+                    PublicVars.AgentRunId = args(1).Trim()
+                    MftRemote.RunAsOneShotService()
+                    Return 0
                 End If
-                MftRemote.RunAsOneShotService()
-                Return 0
+                ShowUsage()
+                Return 1
             End If
         End If
 
@@ -69,7 +71,7 @@ Friend Module Main_Module
             End If
 
             ConsoleOutput.WriteInfo($"{ .App.PadLeft(Tab1TimingOutput)} ""{ .srcEp.CopyRoot}"" ""{ .dstEp.CopyRoot}""" &
-                                    $"{If(.UseVSS, $" /{ .Vss}", String.Empty)}")
+                                    $"{If(.UseVSS, $" /{ .VssId}", String.Empty)}")
         End With
 
         Try

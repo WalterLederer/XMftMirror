@@ -15,9 +15,6 @@ Namespace MftRemote
         Friend Const SERVICE_RUNNING As UInteger = &H4UI
         Friend Const SERVICE_ACCEPT_STOP As UInteger = &H1UI
 
-        Friend ReadOnly Property AgentServiceName As String = "XMftMirrorAgent"
-        Friend ReadOnly Property RemoteExeFileName As String = "XMftMirrorAgent.exe"
-
         Friend Delegate Sub ServiceMainProc_handler(dwArgc As UInteger, lpszArgv As IntPtr)
         Friend Delegate Sub ServiceCtrl_handler(dwControl As UInteger)
 

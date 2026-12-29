@@ -31,8 +31,8 @@ Namespace MftRemote
                 Throw New InvalidOperationException("Unable to determine the current executable path via Environment.ProcessPath.")
             End If
 
-            Dim remoteUncExe As String = $"\\{host}\ADMIN$\Temp\{PublicVars.App}\{RemoteExeFileName}"
-            Dim remoteLocalCmd As String = $"""%SystemRoot%\Temp\{RemoteExeFileName}"" --agent"
+            Dim remoteUncExe As String = $"\\{host}\ADMIN$\Temp\{PublicVars.App}\{PublicVars.RemoteExeFileName}"
+            Dim remoteLocalCmd As String = $"""%SystemRoot%\Temp\{PublicVars.RemoteExeFileName}"" /agent {PublicVars.AgentRunId}"
 
             ' Connect to the remote Service Control Manager before touching the remote binary
             ' so any leftover service instance can be stopped and released first.
@@ -45,7 +45,7 @@ Namespace MftRemote
             End If
 
             ' Stop and mark any leftover service entry before replacing the binary on disk.
-            Dim stale As IntPtr = OpenServiceW(scm, AgentServiceName, SERVICE_ALL_ACCESS)
+            Dim stale As IntPtr = OpenServiceW(scm, PublicVars.AgentRunId, SERVICE_ALL_ACCESS)
             If stale <> IntPtr.Zero Then
                 Try
                     Dim ignored As SERVICE_STATUS_ = Nothing
@@ -102,9 +102,9 @@ Namespace MftRemote
 
             For attempt As Integer = 1 To 10
                 svc = CreateServiceW(
-                                     scm,
-                                     AgentServiceName,
-                                     "XMftMirror Transient MFT Agent",
+                                     hSCManager:=scm,
+                                     lpServiceName:=PublicVars.AgentRunId,
+                                     lpDisplayName:=$"{PublicVars.App} Transient MFT Agent",
                                      SERVICE_ALL_ACCESS,
                                      SERVICE_WIN32_OWN_PROCESS,
                                      SERVICE_DEMAND_START,

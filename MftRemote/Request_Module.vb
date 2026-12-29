@@ -30,7 +30,7 @@ Namespace MftRemote
                                                           AccessControlType.Allow))
 
             Using pipe = NamedPipeServerStreamAcl.Create(
-                                                         PublicVars.PipeName,
+                                                         PublicVars.AgentRunId,
                                                          PipeDirection.InOut,
                                                          1,
                                                          PipeTransmissionMode.Byte,

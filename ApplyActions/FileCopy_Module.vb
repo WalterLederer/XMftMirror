@@ -167,7 +167,7 @@ Namespace ApplyActions
                 sw.Stop()
                 phaseSw.Stop()
                 If progressShown Then
-                    ConsoleOutput.ClearProgressLine(lastLineLength, progressRow:=progressRow)
+                    ConsoleOutput.ClearProgressLine(lastLineLength)
                 End If
             End Try
         End Sub
