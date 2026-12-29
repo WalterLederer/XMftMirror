@@ -70,13 +70,6 @@ Friend Module Main_Module
 
             ConsoleOutput.WriteInfo($"{ .App.PadLeft(Tab1TimingOutput)} ""{ .srcEp.CopyRoot}"" ""{ .dstEp.CopyRoot}""" &
                                     $"{If(.UseVSS, $" /{ .Vss}", String.Empty)}")
-
-            If .srcEp.IsRemote Then
-                ConsoleOutput.WriteInfo($"Source is remote: \\{ .srcEp.ServerName}\{ .srcEp.DriveLetter}$")
-            End If
-            If .dstEp.IsRemote Then
-                ConsoleOutput.WriteInfo($"Destination is remote: \\{ .dstEp.ServerName}\{ .dstEp.DriveLetter}$")
-            End If
         End With
 
         Try
