@@ -50,6 +50,7 @@ Friend Module Public_Module
         ''' <summary>Remote agent and named-pipe options.</summary>
         Public Property UseRemoteModeAgent As Boolean
         Public Property PipeName As String = RemoteMftPipe_Module.DefaultPipeName
+        Public Property RemoteModeAgentStatus As String
 
     End Class
 

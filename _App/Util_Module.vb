@@ -72,10 +72,14 @@ Friend Module Util_Module
         Dim labelReadDst = $"{id} Dst:"
         Dim labelReadAll = $"{id} S+D:"
 
-        ConsoleOutput.WriteInfo($"{labelReadSrc.PadLeft(tab1TimingOutput)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItemsCount,10:N0} {srcRemoteID}entries) ""{NormalizeDriveOrPath(sSrc)}""")
-        ConsoleOutput.WriteInfo($"{labelReadDst.PadLeft(tab1TimingOutput)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItemsCount,10:N0} {dstRemoteID}entries) ""{NormalizeDriveOrPath(dstDrive)}""")
+        ConsoleOutput.WriteInfo($"{labelReadSrc.PadLeft(Tab1TimingOutput)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItemsCount,10:N0} {srcRemoteID}entries) ""{NormalizeDriveOrPath(sSrc)}""")
+        ConsoleOutput.WriteInfo($"{labelReadDst.PadLeft(Tab1TimingOutput)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItemsCount,10:N0} {dstRemoteID}entries) ""{NormalizeDriveOrPath(dstDrive)}""")
+
         If Not PublicVars.UseNoParallel Then
-            ConsoleOutput.WriteInfo($"{labelReadAll.PadLeft(tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
+            ConsoleOutput.WriteInfo($"{labelReadAll.PadLeft(Tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
+        End If
+        If PublicVars.RemoteModeAgentStatus <> "" Then
+            ConsoleOutput.WriteInfo($"Remote agent status: {PublicVars.RemoteModeAgentStatus}")
         End If
     End Sub
 
@@ -97,19 +101,19 @@ Friend Module Util_Module
 
             With PublicVars
                 Select Case opt
-                    Case .vss
+                    Case .Vss
                         .UseVSS = True
-                    Case .dryRun
+                    Case .DryRun
                         .UseDryRun = True
-                    Case .verify
+                    Case .Verify
                         .UseVerify = True
-                    Case .agent
+                    Case .Agent
                         .UseRemoteModeAgent = True
-                    Case .noParallel
+                    Case .NoParallel
                         .UseNoParallel = True
-                    Case .compare
+                    Case .Compare
                         .UseCompareContent = True
-                    Case .noMft
+                    Case .NoMft
                         .UseNoMft = True
                 End Select
             End With
@@ -119,20 +123,20 @@ Friend Module Util_Module
     Public Sub ShowUsage()
         With PublicVars
             Console.Error.WriteLine($"
-Usage: { .App} <src> <dst> [/{ .vss}] [/{ .dryRun}] [/{ .verify}] [/{ .noParallel}] [/{ .noMft}] [/{ .compare}]
+Usage: { .App} <src> <dst> [/{ .Vss}] [/{ .DryRun}] [/{ .Verify}] [/{ .NoParallel}] [/{ .NoMft}] [/{ .Compare}]
 
 ADMIN RIGHTS REQUIRED: {PublicVars.App} must be run as Administrator to read the source drive's MFT.
 
-    /{ .vss}        Use Volume Shadow Copy Service (VSS) to read the source drive.
-    /{ .dryRun}     Show what would be done, but do not actually copy or delete files.
-    /{ .verify}     Verify copied files by comparing their contents (slower, but safer).
-    /{ .noParallel} Do not read source and destination MFTs in parallel (useful for debugging).
-    /{ .noMft}      Skip reading the $MFT tables and compare files by path and content only (slower, but works on non-NTFS volumes).
-    /{ .compare}    Compare source and destination files without making changes (includes content comparison).
+    /{ .Vss}        Use Volume Shadow Copy Service (VSS) to read the source drive.
+    /{ .DryRun}     Show what would be done, but do not actually copy or delete files.
+    /{ .Verify}     Verify copied files by comparing their contents (slower, but safer).
+    /{ .NoParallel} Do not read source and destination MFTs in parallel (useful for debugging).
+    /{ .NoMft}      Skip reading the $MFT tables and compare files by path and content only (slower, but works on non-NTFS volumes).
+    /{ .Compare}    Compare source and destination files without making changes (includes content comparison).
 
-    /{ .agent}      INTERNAL USE ONLY: Service/agent mode for remote MFT scanning.
+    /{ .Agent}      INTERNAL USE ONLY: Service/agent mode for remote MFT scanning.
 
-Example: {PublicVars.App} C:\__Daten M:\__Daten /{ .vss} /{ .verify}
+Example: {PublicVars.App} C:\__Daten M:\__Daten /{ .Vss} /{ .Verify}
 ")
         End With
     End Sub

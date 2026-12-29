@@ -96,23 +96,30 @@ Namespace MftRemote
             Dim localExeOnRemote As String = Nothing
 
             If TryResolveShareExe(host, shareName, exeFilename, localExeOnRemote) Then
-                ' use shareName and localExeOnRemote as-is, no copy needed
                 remoteUncTempDir = Nothing
                 remoteLocalCmd = $"""{localExeOnRemote}"" --agent"
-                ConsoleOutput.WriteInfo($"Using existing share '\\{host}\{shareName}' with agent executable '{localExeOnRemote}'.")
+                PublicVars.RemoteModeAgentStatus = $"Using existing share '\\{host}\{shareName}' with agent executable '{localExeOnRemote}'."
                 Return True
             End If
 
-            ' COPY the entire application folder into ADMIN$\Temp\XMftMirror on the remote host.
             remoteUncTempDir = $"\\{host}\ADMIN$\Temp\{shareName}"
-            ' remoteLocalCmd = $"""%SystemRoot%\Temp\{shareName}\{exeFilename}"" --agent"
 
             Dim adminPtr As IntPtr = IntPtr.Zero
             If NetShareGetInfo($"\\{host}", "ADMIN$", 2, adminPtr) <> 0 OrElse adminPtr = IntPtr.Zero Then
                 Throw New InvalidOperationException($"Failed to query ADMIN$ share path on '\\{host}'.")
             End If
-            Dim adminDir As String = Marshal.PtrToStructure(Of SHARE_INFO_2_)(adminPtr).shi2_path.TrimEnd("\"c)
-            Dim ret = NetApiBufferFree(adminPtr)
+
+            Dim adminDir As String
+            Try
+                Dim adminInfo = Marshal.PtrToStructure(Of SHARE_INFO_2_)(adminPtr)
+                If String.IsNullOrWhiteSpace(adminInfo.shi2_path) Then
+                    Throw New InvalidOperationException($"ADMIN$ share on '\\{host}' returned an empty path.")
+                End If
+                adminDir = adminInfo.shi2_path.TrimEnd("\"c)
+            Finally
+                Dim ret = NetApiBufferFree(adminPtr)
+            End Try
+
             remoteLocalCmd = $"""{Path.Combine(adminDir, "Temp", shareName, exeFilename)}"" --agent"
 
             Dim srcDir As String = Path.GetDirectoryName(localExe)
@@ -121,7 +128,7 @@ Namespace MftRemote
             End If
 
             CopyDirectoryRecursive(srcDir, remoteUncTempDir)
-            ConsoleOutput.WriteInfo($"Copied application folder to temporary location on remote host: {remoteUncTempDir}")
+            PublicVars.RemoteModeAgentStatus = $"Copied application folder to temporary location on remote host: {remoteUncTempDir}"
 
             Return False
         End Function
