@@ -19,6 +19,17 @@ Namespace ApplyActions
                                          ) As Boolean
         End Function
 
+        Private Const SYMBOLIC_LINK_FLAG_FILE As UInteger = &H0UI
+        Private Const SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE As UInteger = &H2UI
+
+        <DllImport("kernel32.dll", CharSet:=CharSet.Unicode, SetLastError:=True)>
+        Private Function CreateSymbolicLinkW(
+                                             lpSymlinkFileName As String,
+                                             lpTargetFileName As String,
+                                             dwFlags As UInteger
+                                             ) As Boolean
+        End Function
+
         ''' <summary>
         ''' Processes all CopyNew and CopyModified delta items, pre-seeding hardlink targets
         ''' from unchanged destination files so duplicate links are not re-copied.
@@ -97,6 +108,24 @@ Namespace ApplyActions
 
                 If Not linked Then
                     If ConsoleOutput.WriteAction(item.Action, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
+
+                        If PublicVars.UseCreateLink Then
+                            If ConsoleOutput.WriteAction(MftDecode.ETreeDeltaAction.CopyReparse, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
+                                If File.Exists(dstPath) Then
+                                    File.Delete(dstPath)
+                                End If
+                                Dim linkTarget As String = Path.Combine(PublicVars.srcEp.CopyRoot, item.RelativePath)
+                                Dim flags As UInteger = SYMBOLIC_LINK_FLAG_FILE Or SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE
+                                If Not CreateSymbolicLinkW(dstPath, linkTarget, flags) Then
+                                    Throw New ComponentModel.Win32Exception(
+                                                                            Marshal.GetLastWin32Error(),
+                                                                            $"CreateSymbolicLinkW failed: '{dstPath}' -> '{linkTarget}'")
+                                End If
+                            End If
+
+                            Return
+                        End If
+
                         CopyAndVerify(srcPath, dstPath, item.RelativePath)
                         ' Always apply LastWriteTimeUtc before restoring attributes so ReadOnly does not block it.
                         File.SetLastWriteTimeUtc(dstPath, srcLastWriteUtc)

@@ -55,6 +55,8 @@ options
 
     /Include    Include specified files only (useful for filtering), .e.g. /Include ""*.txt,*.jpg""
     /Exclude    Exclude specified files (useful for filtering), .e.g. /Exclude ""*.tmp""
+    /LookupDrives  Specify drives to lookup for duplicates to skip (e.g., /LookupDrives ""cde"")
+    /CreateLinkId  Create symlink only instead of file copy.
 
     /agent <id> INTERNAL USE ONLY: Use remote agent to read the source drive, e.g. \\hase\C$\__Daten M:\__Daten 
 ```

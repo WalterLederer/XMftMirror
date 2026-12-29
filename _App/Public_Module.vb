@@ -22,7 +22,12 @@ Friend Module Public_Module
         Public ReadOnly Property NoMftId As String = "NOMFT"
         Public ReadOnly Property IncludeId As String = "INCLUDE"
         Public ReadOnly Property ExcludeId As String = "EXCLUDE"
+        Public ReadOnly Property LookupDrivesId As String = "LOOKUPDRIVES"
+        Public ReadOnly Property CreateLinkId As String = "CREATELINK"
 
+        Public Property UseCreateLink As Boolean
+
+        Public Property LookupDrives As Char() = Array.Empty(Of Char)()
         Public Property IncludePatterns As String() = Array.Empty(Of String)
         Public Property ExcludePatterns As String() = Array.Empty(Of String)
 

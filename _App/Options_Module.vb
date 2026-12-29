@@ -28,6 +28,8 @@
                         .UseCompareContent = True
                     Case .NoMftId
                         .UseNoMft = True
+                    Case .CreateLinkId
+                        .UseCreateLink = True
                 End Select
 
                 ' support /exclude *.tmp,*.bak, /exclude:*.tmp,*.bak and /exclude=*.tmp,*.bak mit , or ; as delims
@@ -36,9 +38,7 @@
                         i += 1
                         PublicVars.IncludePatterns = ParsePatternList(args(i))
                     End If
-
-                ElseIf opt.StartsWith(PublicVars.IncludeId & ":", StringComparison.Ordinal) OrElse
-                        opt.StartsWith(PublicVars.IncludeId & "=", StringComparison.Ordinal) Then
+                ElseIf OptionWithDelim(opt, checkOption:=PublicVars.IncludeId) Then
                     PublicVars.IncludePatterns = ParsePatternList(opt.Substring(PublicVars.IncludeId.Length + 1))
 
                 ElseIf opt = PublicVars.ExcludeId Then
@@ -46,15 +46,47 @@
                         i += 1
                         PublicVars.ExcludePatterns = ParsePatternList(args(i))
                     End If
-
-                ElseIf opt.StartsWith(PublicVars.ExcludeId & ":", StringComparison.Ordinal) OrElse
-                        opt.StartsWith(PublicVars.ExcludeId & "=", StringComparison.Ordinal) Then
+                ElseIf OptionWithDelim(opt, checkOption:=PublicVars.ExcludeId) Then
                     PublicVars.ExcludePatterns = ParsePatternList(opt.Substring(PublicVars.ExcludeId.Length + 1))
+
+                ElseIf opt = PublicVars.LookupDrivesId Then
+                    If i + 1 < args.Length Then
+                        i += 1
+                        PublicVars.LookupDrives = ParseLookupDrives(args(i))
+                    End If
+                ElseIf OptionWithDelim(opt, checkOption:=PublicVars.LookupDrivesId) Then
+                    PublicVars.LookupDrives = ParseLookupDrives(opt.Substring(PublicVars.LookupDrivesId.Length + 1))
                 End If
 
             End With
         Next i
     End Sub
+
+    Private Function OptionWithDelim(
+                                     opt As String,
+                                     checkOption As String
+                                     ) As Boolean
+
+        Return opt.StartsWith(checkOption & ":", StringComparison.Ordinal) OrElse
+                                opt.StartsWith(checkOption & "=", StringComparison.Ordinal)
+    End Function
+
+    Private Function ParseLookupDrives(raw As String) As Char()
+        If String.IsNullOrWhiteSpace(raw) Then
+            Return Array.Empty(Of Char)()
+        End If
+
+        Dim result As New List(Of Char)()
+        For Each ch As Char In raw.Trim().Trim(""""c)
+            If Char.IsAsciiLetter(ch) Then
+                Dim upper As Char = Char.ToUpperInvariant(ch)
+                If Not result.Contains(upper) Then
+                    result.Add(upper)
+                End If
+            End If
+        Next ch
+        Return result.ToArray()
+    End Function
 
     Private ReadOnly _patternSeparator As Char() = New Char() {","c, ";"c}
 
@@ -87,6 +119,8 @@ options
 
     /{ .IncludeId}    Include specified files only (useful for filtering), .e.g. /Include ""*.txt,*.jpg""
     /{ .ExcludeId}    Exclude specified files (useful for filtering), .e.g. /Exclude ""*.tmp""
+    /{ .LookupDrivesId}  Specify drives to lookup for duplicates to skip (e.g., /LookupDrives ""cde"")
+    /{ .CreateLinkId}    Create symlink only instead of file copy.
 
     /{ .AgentId} <id>  INTERNAL USE ONLY: Service/agent mode for remote MFT scanning.
 
