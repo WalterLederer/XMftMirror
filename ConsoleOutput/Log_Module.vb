@@ -134,12 +134,6 @@ Namespace ConsoleOutput
             If Not PublicVars.UseNoParallel Then
                 ConsoleOutput.WriteInfo($"{labelReadAll.PadLeft(Tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
             End If
-            If PublicVars.srcEp.IsRemote Then
-                ConsoleOutput.WriteInfo($"Source is remote: \\{ PublicVars.srcEp.ServerName}\{ PublicVars.srcEp.DriveLetter}$")
-            End If
-            If PublicVars.dstEp.IsRemote Then
-                ConsoleOutput.WriteInfo($"Destination is remote: \\{ PublicVars.dstEp.ServerName}\{ PublicVars.dstEp.DriveLetter}$")
-            End If
         End Sub
 
         Public Function GetRemoteTroubleshootingHint(
