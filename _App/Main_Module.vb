@@ -36,46 +36,16 @@ Friend Module Main_Module
             Return 1
         End If
 
-        Dim srcRaw As String = Nothing
-        Dim dstRaw As String = Nothing
-        DecodeOptions(args, srcRaw, dstRaw)
+        Dim srcRaw = args(0).Trim()
+        Dim dstRaw = args(1).Trim()
+        DecodeOptions(args)
 
-        Dim parseError As String = Nothing
+        Dim retAbort = CheckForAbort(srcRaw, dstRaw)
+        If retAbort > 0 Then
+            Return retAbort
+        End If
 
         With PublicVars
-            If Not MftRemote.TryParseEndpoint(srcRaw, .srcEp, parseError) OrElse
-               Not MftRemote.TryParseEndpoint(dstRaw, .dstEp, parseError) Then
-                Console.Error.WriteLine(parseError)
-                Return 1
-            End If
-
-            ' Verify local source directories immediately; remote UNC shares are validated
-            ' when the transient agent opens the volume or snapshot.
-            If Not .srcEp.IsRemote AndAlso Not IO.Directory.Exists(.srcEp.CopyRoot) Then
-                Console.Error.WriteLine($"Source directory ""{ .srcEp.CopyRoot}"" does not exist.")
-                Return 1
-            End If
-
-            If .srcEp.IsRemote AndAlso .dstEp.IsRemote Then
-                Console.Error.WriteLine($"Source and Destination cannot be both remote")
-                Return 1
-            End If
-
-            ' Fail fast with exit code 2 when launched without Administrator elevation.
-            If Not IsRunningAsAdministrator() Then
-                If Not .UseNoMft OrElse .UseVSS Then
-                    Dim savedColor = Console.ForegroundColor
-                    Try
-                        Console.ForegroundColor = ConsoleColor.Red
-                        Console.Error.WriteLine($"Error: { .App} requires Administrator privileges.")
-                        Console.Error.WriteLine("Hint: Open Command Prompt, PowerShell, or Windows Terminal via 'Run as administrator' and re-run the command.")
-                    Finally
-                        Console.ForegroundColor = savedColor
-                    End Try
-                    Return 2
-                End If
-            End If
-
             ConsoleOutput.WriteInfo($"{ .App.PadLeft(Tab1TimingOutput)} ""{ .srcEp.CopyRoot}"" ""{ .dstEp.CopyRoot}""" &
                                     $"{If(.UseVSS, $" /{ .VssId}", String.Empty)}")
         End With
@@ -112,9 +82,49 @@ Friend Module Main_Module
         Return 0
     End Function
 
+    Private Function CheckForAbort(srcRaw As String, dstRaw As String) As Integer
+        With PublicVars
+            Dim parseError As String = Nothing
+            If Not MftRemote.TryParseEndpoint(srcRaw, .srcEp, parseError) OrElse
+               Not MftRemote.TryParseEndpoint(dstRaw, .dstEp, parseError) Then
+                Console.Error.WriteLine(parseError)
+                Return 1
+            End If
+
+            ' Verify local source directories immediately; remote UNC shares are validated
+            ' when the transient agent opens the volume or snapshot.
+            If Not .srcEp.IsRemote AndAlso Not IO.Directory.Exists(.srcEp.CopyRoot) Then
+                Console.Error.WriteLine($"Source directory ""{ .srcEp.CopyRoot}"" does not exist.")
+                Return 1
+            End If
+
+            If .srcEp.IsRemote AndAlso .dstEp.IsRemote Then
+                Console.Error.WriteLine($"Source and Destination cannot be both remote")
+                Return 1
+            End If
+
+            ' Fail fast with exit code 2 when launched without Administrator elevation.
+            If Not IsRunningAsAdministrator() Then
+                If Not .UseNoMft OrElse .UseVSS Then
+                    Dim savedColor = Console.ForegroundColor
+                    Try
+                        Console.ForegroundColor = ConsoleColor.Red
+                        Console.Error.WriteLine($"Error: { .App} requires Administrator privileges.")
+                        Console.Error.WriteLine("Hint: Open Command Prompt, PowerShell, or Windows Terminal via 'Run as administrator' and re-run the command.")
+                    Finally
+                        Console.ForegroundColor = savedColor
+                    End Try
+                    Return 2
+                End If
+            End If
+        End With
+
+        Return 0
+    End Function
+
     Private Sub MftMirror(sSrc As String, sDst As String)
-        Dim srcSub As String = GetSub(sSrc)
-        Dim dstSub As String = GetSub(sDst)
+        Dim srcSub As String = GetSubDirectory(sSrc)
+        Dim dstSub As String = GetSubDirectory(sDst)
 
         MftProcess(
                    sSrc:=sSrc.Substring(0, 1),
@@ -126,8 +136,8 @@ Friend Module Main_Module
 
     Private Sub MftMirrorVss(sSrc As String, sDst As String)
         Dim cSrcDrive As Char = Char.ToUpperInvariant(sSrc(0))
-        Dim srcSub As String = GetSub(sSrc)
-        Dim dstSub As String = GetSub(sDst)
+        Dim srcSub As String = GetSubDirectory(sSrc)
+        Dim dstSub As String = GetSubDirectory(sDst)
 
         Using snap = VolumeShadowCopyService.VssSnapshotScope_.Create(cSrcDrive)
             MftProcess(

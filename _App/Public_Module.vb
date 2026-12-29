@@ -20,6 +20,11 @@ Friend Module Public_Module
         Public ReadOnly Property NoParallelId As String = "NOPARALLEL"
         Public ReadOnly Property CompareId As String = "COMPARE"
         Public ReadOnly Property NoMftId As String = "NOMFT"
+        Public ReadOnly Property IncludeId As String = "INCLUDE"
+        Public ReadOnly Property ExcludeId As String = "EXCLUDE"
+
+        Public Property IncludePatterns As String() = Array.Empty(Of String)
+        Public Property ExcludePatterns As String() = Array.Empty(Of String)
 
         Public Property UseDryRun As Boolean
         Public Property UseVerify As Boolean

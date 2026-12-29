@@ -30,7 +30,7 @@ Friend Module Util_Module
         Return full.TrimEnd("\"c)
     End Function
 
-    Public Function GetSub(s As String) As String
+    Public Function GetSubDirectory(s As String) As String
         Dim sRoot As String = IO.Path.GetPathRoot(s)
         If String.IsNullOrEmpty(sRoot) OrElse s.Length <= sRoot.Length Then
             Return String.Empty
@@ -48,11 +48,6 @@ Friend Module Util_Module
             Return principal.IsInRole(WindowsBuiltInRole.Administrator)
         End Using
     End Function
-
-    Public Function GetOptionI(args() As String, i As Integer) As String
-        Return args(i).Trim().TrimStart("/"c, "-"c).ToUpperInvariant()
-    End Function
-
 
     Public Sub ShowMftDecodeTiming(
                                    sSrc As String,
@@ -78,67 +73,6 @@ Friend Module Util_Module
         If Not PublicVars.UseNoParallel Then
             ConsoleOutput.WriteInfo($"{labelReadAll.PadLeft(Tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
         End If
-    End Sub
-
-
-    ''' <summary>
-    ''' Extracts the positional source/destination arguments and applies optional CLI flags
-    ''' (accepting both "/" and "-" prefixes, case-insensitively).
-    ''' </summary>
-    Public Sub DecodeOptions(
-                             args() As String,
-                             ByRef srcFull As String,
-                             ByRef dstFull As String
-                             )
-        srcFull = args(0).Trim()
-        dstFull = args(1).Trim()
-
-        For i As Integer = 2 To args.Length - 1
-            Dim opt = GetOptionI(args, i)
-
-            With PublicVars
-                Select Case opt
-                    Case .VssId
-                        .UseVSS = True
-                    Case .DryRunId
-                        .UseDryRun = True
-                    Case .VerifyId
-                        .UseVerify = True
-                    Case .AgentId
-                        .UseRemoteModeAgent = True
-                    Case .NoParallelId
-                        .UseNoParallel = True
-                    Case .CompareId
-                        .UseCompareContent = True
-                    Case .NoMftId
-                        .UseNoMft = True
-                End Select
-            End With
-        Next i
-    End Sub
-
-    Public Sub ShowUsage()
-        With PublicVars
-            ' Version: {Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3)}
-
-            Console.Error.WriteLine($"
-Built: { .App} {IO.File.GetLastWriteTime(Environment.ProcessPath):yyyy-MM-dd HH:mm:ss}
-Usage: { .App} <src> <dst> [/{ .VssId}] [/{ .DryRunId}] [/{ .VerifyId}] [/{ .NoParallelId}] [/{ .NoMftId}] [/{ .CompareId}]
-
-ADMIN RIGHTS REQUIRED: {PublicVars.App} must be run as Administrator to read the source drive's MFT.
-
-    /{ .VssId}        Use Volume Shadow Copy Service (VSS) to read the source drive.
-    /{ .DryRunId}     Show what would be done, but do not actually copy or delete files.
-    /{ .VerifyId}     Verify copied files by comparing their contents (slower, but safer).
-    /{ .NoParallelId} Do not read source and destination MFTs in parallel (useful for debugging).
-    /{ .NoMftId}      Skip reading the $MFT tables and compare files by path and content only (slower, but works on non-NTFS volumes).
-    /{ .CompareId}    Compare source and destination files without making changes (includes content comparison).
-
-    /{ .AgentId} <id>  INTERNAL USE ONLY: Service/agent mode for remote MFT scanning.
-
-Example: {PublicVars.App} C:\__Daten M:\__Daten /{ .VssId} /{ .VerifyId}
-")
-        End With
     End Sub
 
 End Module
