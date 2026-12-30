@@ -149,7 +149,7 @@
                                                  phase:=req.Phase,
                                                  sw:=req.SwElapsed,
                                                  nr:=count,
-                                                 desc:=$"entries | {req.Key.Quote}")
+                                                 desc:=$"entries | {req.Key.Quote}, {req.Endpoint.CopyRoot.Quote}")
             Next req
 
             Dim desc As String = If(PublicVars.UseNoParallel, "serial tasks", "parallel tasks")
