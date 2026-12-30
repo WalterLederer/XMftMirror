@@ -70,11 +70,34 @@ Friend Module Main_Module
         End Try
 
         If PublicVars.ErrorCount > 0 Then
-            ConsoleOutput.WriteLineError($"{PublicVars.ErrorCount} error(s) occurred.")
-            Return 1
+            Return ExitWithOptionalPause(1)
         End If
 
         Return 0
+    End Function
+
+    ''' <summary>
+    ''' Pauses until the user presses Enter when exiting with a non-zero code in an
+    ''' interactive console session. Skips waiting for redirected stdin and SCM agent runs.
+    ''' </summary>
+    Private Function ExitWithOptionalPause(exitCode As Integer) As Integer
+        If exitCode <> 0 AndAlso
+                Not PublicVars.UseRemoteModeAgent AndAlso
+                Not Console.IsInputRedirected Then
+
+            ConsoleOutput.RestoreCursorVisible()
+            ConsoleOutput.WriteLineError($"{PublicVars.ErrorCount} error(s) occurred.")
+            ConsoleOutput.WriteLineError($"Press Enter to exit...")
+            Try
+                While Console.ReadKey(intercept:=True).Key <> ConsoleKey.Enter
+                End While
+                Console.Error.WriteLine()
+            Catch
+                ' Ignore if no interactive console handle is attached.
+            End Try
+        End If
+
+        Return exitCode
     End Function
 
     Private Function CheckForAbort(srcRaw As String, dstRaw As String) As Integer
