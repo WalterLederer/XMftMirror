@@ -67,6 +67,7 @@ Namespace MftDecode
             End If
 
             ScanDirectoryRecursive(rootPath, currentParentId, items, nextId)
+
             Return items
         End Function
 

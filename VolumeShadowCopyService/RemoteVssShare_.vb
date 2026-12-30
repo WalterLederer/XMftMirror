@@ -90,7 +90,6 @@ Namespace VolumeShadowCopyService
         ''' </summary>
         Public Shared Function Create(driveLetter As Char) As RemoteVssShare_
             Dim snap As VssSnapshotScope_ = VssSnapshotScope_.Create(driveLetter)
-            Dim netName As String = $"XMftVss_{Guid.NewGuid():N}$"
             Dim sdPtr As IntPtr = IntPtr.Zero
 
             Try
@@ -111,7 +110,7 @@ Namespace VolumeShadowCopyService
 
                 Dim info As New SHARE_INFO_502_ With
                     {
-                        .shi502_netname = netName,
+                        .shi502_netname = PublicVars.AgentRunId,
                         .shi502_type = _STYPE_DISKTREE,
                         .shi502_remark = "XMftMirror Transient VSS Share",
                         .shi502_permissions = _ACCESS_READ,
@@ -122,15 +121,18 @@ Namespace VolumeShadowCopyService
                         .shi502_security_descriptor = sdPtr
                     }
 
+                ' Remove any leftover share carrying the same run ID before registering the new one.
+                Dim ignored = NetShareDel(Nothing, PublicVars.AgentRunId, 0)
+
                 Dim parmErr As UInteger = 0UI
                 Dim rc As Integer = NetShareAdd(Nothing, 502, info, parmErr)
                 If rc <> _nERR_Success Then
                     Throw New Win32Exception(
                                              rc,
-                                             $"NetShareAdd failed for '{netName}' (error {rc}, parm_err={parmErr}).")
+                                             $"NetShareAdd failed for '{PublicVars.AgentRunId}' (error {rc}, parm_err={parmErr}).")
                 End If
 
-                Return New RemoteVssShare_(snap, netName)
+                Return New RemoteVssShare_(snap, PublicVars.AgentRunId)
             Catch
                 snap.Dispose()
                 Throw

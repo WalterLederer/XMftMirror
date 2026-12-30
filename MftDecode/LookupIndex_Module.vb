@@ -120,71 +120,58 @@ Namespace MftDecode
         End Class
 
         ''' <summary>
-        ''' Scans all requested lookup drives (reusing already loaded srcItems/dstItems maps
-        ''' when the drive matches local source or destination) and excludes srcSub / dstSub.
+        ''' Builds the lookup index directly from pre-scanned batch requests (no extra ReadMft
+        ''' calls), excluding the exact source and destination subtrees when they share a drive.
         ''' </summary>
-        Private Function BuildLookupIndex(
-                                          lookupDrives As Char(),
-                                          srcIsRemote As Boolean,
-                                          srcDrive As Char,
-                                          srcSub As String,
-                                          srcItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
-                                          dstIsRemote As Boolean,
-                                          dstDrive As Char,
-                                          dstSub As String,
-                                          dstItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_)
-                                          ) As LookupFileIndex_
+        Friend Function BuildLookupIndex(
+                                         lookupReqs As IList(Of (Drive As Char, Req As MftBatchReader_Module.MftReadRequest_)),
+                                         srcEp As MftRemote.MirrorEndpoint_,
+                                         dstEp As MftRemote.MirrorEndpoint_
+                                         ) As LookupFileIndex_
 
-            Dim swLookup As New Stopwatch
-            swLookup.Start()
             Dim index As New LookupFileIndex_()
-            If lookupDrives Is Nothing OrElse lookupDrives.Length = 0 Then
+            If lookupReqs Is Nothing OrElse lookupReqs.Count = 0 Then
                 Return index
             End If
+            Dim swLookupIndex = Stopwatch.StartNew
+            Dim visitedKeys As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
 
-            Dim srcUpper As Char = Char.ToUpperInvariant(srcDrive)
-            Dim dstUpper As Char = Char.ToUpperInvariant(dstDrive)
-
-            For Each drive As Char In lookupDrives
-                Dim dUpper As Char = Char.ToUpperInvariant(drive)
-                Dim driveItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_)
-
-                ' Reuse already scanned local $MFT dictionaries to avoid reading the same volume twice.
-                If Not srcIsRemote AndAlso dUpper = srcUpper AndAlso srcItems IsNot Nothing Then
-                    driveItems = srcItems
-                ElseIf Not dstIsRemote AndAlso dUpper = dstUpper AndAlso dstItems IsNot Nothing Then
-                    driveItems = dstItems
-                Else
-                    Const count = 1
-                    Dim row = ConsoleOutput.ReserveProgressRows(count)
-                    Dim sw As New Stopwatch
-                    driveItems = LinearMftParser_Module.ReadMftWithProgress(phase:="MftLookup", volumeOrDrive:=dUpper.ToString(), rowIndex:=row, sw:=sw)
-                    ConsoleOutput.ReleaseProgressRows(firstRow:=row, rowCount:=count)
+            For Each entry In lookupReqs
+                If entry.Req Is Nothing OrElse entry.Req.Items Is Nothing Then
+                    Continue For
                 End If
 
+                If Not visitedKeys.Add(entry.Req.Key) Then
+                    Continue For
+                End If
+
+                Dim dUpper As Char = Char.ToUpperInvariant(entry.Drive)
+                Dim driveItems = entry.Req.Items
                 Dim excludedRoots As New HashSet(Of ULong)()
-                If Not srcIsRemote AndAlso dUpper = srcUpper Then
-                    Dim srcExcludedId As ULong = ResolveFolderId(driveItems, srcSub)
+
+                If Not srcEp.IsRemote AndAlso Char.ToUpperInvariant(srcEp.DriveLetter) = dUpper Then
+                    Dim srcExcludedId As ULong = ResolveFolderId(driveItems, srcEp.SubFolder)
                     If srcExcludedId <> 0UL Then
                         excludedRoots.Add(srcExcludedId)
                     End If
                 End If
 
-                If Not dstIsRemote AndAlso dUpper = dstUpper Then
-                    Dim dstExcludedId As ULong = ResolveFolderId(driveItems, dstSub)
+                If Not dstEp.IsRemote AndAlso Char.ToUpperInvariant(dstEp.DriveLetter) = dUpper Then
+                    Dim dstExcludedId As ULong = ResolveFolderId(driveItems, dstEp.SubFolder)
                     If dstExcludedId <> 0UL Then
                         excludedRoots.Add(dstExcludedId)
                     End If
                 End If
 
                 CollectDriveFiles(driveItems, excludedRoots, index)
-            Next drive
+            Next entry
 
             index.FinalizeTimestampIndex()
-            swLookup.Stop()
+            swLookupIndex.Stop()
 
-            Dim drivesText = String.Join(",", lookupDrives.Select(Function(d) $"{Char.ToUpperInvariant(d)}:"))
-            ConsoleOutput.WriteLineTab1Info(id:="LookupIndex", sw:=swLookup, nr:=index.Count, s:=$"files indexed on {drivesText}")
+            Dim drivesText As String = String.Join(",", lookupReqs.Select(Function(e) $"{Char.ToUpperInvariant(e.Drive)}:"))
+            Dim labelIndex As String = "LookupIndex"
+            ConsoleOutput.WriteLineTimeCount(phase:=labelIndex, sw:=swLookupIndex, nr:=index.Count, desc:=$"files indexed on {drivesText}")
 
             Return index
         End Function
@@ -226,6 +213,7 @@ Namespace MftDecode
                                       excludedFolderIds As HashSet(Of ULong),
                                       index As LookupFileIndex_
                                       )
+
             If excludedFolderIds.Contains(PublicVars.NTFS_ROOT_FRN) Then
                 Return
             End If
@@ -281,53 +269,6 @@ Namespace MftDecode
                     End If
                 Next kid
             End While
-        End Sub
-
-        Public Sub SkipDupsOnLookupDrives(
-                                          srcItems As Dictionary(Of ULong, MftItem_),
-                                          dstItems As Dictionary(Of ULong, MftItem_),
-                                          srcSub As String,
-                                          dstSub As String,
-                                          ByRef deltas As List(Of TreeDeltaItem_)
-                                          )
-            If PublicVars.LookupDrives.Length = 0 Then Return
-
-            Dim swLookup As Stopwatch = Stopwatch.StartNew()
-            Dim lookupIndex = MftDecode.LookupIndex_Module.BuildLookupIndex(
-                                                                            PublicVars.LookupDrives,
-                                                                            PublicVars.srcEp.IsRemote,
-                                                                            PublicVars.srcEp.DriveLetter,
-                                                                            srcSub,
-                                                                            srcItems,
-                                                                            PublicVars.dstEp.IsRemote,
-                                                                            PublicVars.dstEp.DriveLetter,
-                                                                            dstSub,
-                                                                            dstItems)
-
-            Dim beforeCount As Long = deltas.Count
-            Dim lookupSec As Integer = PublicVars.LookupSec
-            deltas.RemoveAll(Function(d)
-                                 If d.Action = MftDecode.ETreeDeltaAction.CopyNew OrElse
-                                    d.Action = MftDecode.ETreeDeltaAction.CopyModified Then
-
-                                     If lookupIndex.ContainsMatch(                                 ' remove delta if found in lookup drives
-                                            IO.Path.GetFileName(d.RelativePath),
-                                            d.Size,
-                                            d.LastWriteUtcTicks) Then
-                                         Return True
-                                     End If
-                                 End If
-
-                                 If lookupSec >= 0 AndAlso d.Action = MftDecode.ETreeDeltaAction.CopyNew Then ' remove delta if timestamp diff ok in lookup drives
-                                     Return lookupIndex.ContainsTimestampWithin(d.LastWriteUtcTicks, lookupSec)
-                                 End If
-
-                                 Return False
-                             End Function)
-
-            swLookup.Stop()
-
-            ConsoleOutput.WriteLineTab1Info(id:="LookupDrives", sw:=swLookup, nr:=beforeCount - deltas.Count, s:="skipped")
         End Sub
 
         Private Function MatchesLookupPatterns(

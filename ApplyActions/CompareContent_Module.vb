@@ -39,9 +39,9 @@ Namespace ApplyActions
             Next item
 
             swCompare.Stop()
-            ConsoleOutput.WriteLineTab1Info(id:="Compare checks", sw:=swCompare, nr:=_checkedFiles, s:="files checked")
-            ConsoleOutput.WriteLineTab1Info(id:="Compare mismatches", sw:=swCompare, nr:=_mismatchCount, s:="mismatch(es)")
-            ConsoleOutput.WriteLineTab1Info(id:="Compare totalbytes", sw:=swCompare, nr:=_totalBytesCompared, s:=$"{ConsoleOutput.FormatFileSize(_totalBytesCompared)} read per side")
+            ConsoleOutput.WriteLineTimeCount(phase:="Compare checks", sw:=swCompare, nr:=_checkedFiles, desc:="files checked")
+            ConsoleOutput.WriteLineTimeCount(phase:="Compare mismatches", sw:=swCompare, nr:=_mismatchCount, desc:="mismatch(es)")
+            ConsoleOutput.WriteLineTimeCount(phase:="Compare totalbytes", sw:=swCompare, nr:=_totalBytesCompared, desc:=$"{ConsoleOutput.FormatFileSize(_totalBytesCompared)} read per side")
         End Sub
 
         Private Sub ItemContentCompare(
