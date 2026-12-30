@@ -13,8 +13,8 @@ Friend Module MainProcess_Module
     Public Sub ProcessAll()
         Try
             ' 1. Register source (with optional /VSS) and destination scan requests.
-            Dim srcReq = MftDecode.AddReadRequest("MftSrc", PublicVars.srcEp, useVss:=PublicVars.UseVSS)
-            Dim dstReq = MftDecode.AddReadRequest("MftDst", PublicVars.dstEp, useVss:=False)
+            Dim srcReq = MftDecode.AddMftReadRequest("MftSrc", PublicVars.SrcEp, useVss:=PublicVars.UseVSS)
+            Dim dstReq = MftDecode.AddMftReadRequest("MftDst", PublicVars.DstEp, useVss:=False)
 
             ' 2. Register any additional local /lookupdrives volumes (deduplicated by VolumeKey).
             Dim lookupReqs As New List(Of (Drive As Char, Req As MftDecode.MftBatchReader_Module.MftReadRequest_))()
@@ -29,13 +29,13 @@ Friend Module MainProcess_Module
                             .SubFolder = String.Empty,
                             .CopyRoot = $"{dUpper}:\"
                         }
-                    Dim lkpReq = MftDecode.AddReadRequest($"Lkp {dUpper}:", lookupEp, useVss:=False)
+                    Dim lkpReq = MftDecode.AddMftReadRequest($"Lkp {dUpper}:", lookupEp, useVss:=False)
                     lookupReqs.Add((dUpper, lkpReq))
                 Next driveChar
             End If
 
             ' 3. Run all queued scans together (serial with /noParallel, otherwise parallel).
-            MftDecode.ExecuteReads()
+            MftDecode.ExecuteMftReads()
 
             If Not String.IsNullOrEmpty(PublicVars.RemoteModeAgentStatus) Then
                 ConsoleOutput.WriteLineInfo(PublicVars.RemoteModeAgentStatus)
@@ -50,8 +50,8 @@ Friend Module MainProcess_Module
             Dim deltas = MftDecode.MftTreeDiff_Module.CompareSubtrees(
                                                                       srcItems,
                                                                       dstItems,
-                                                                      srcSub:=PublicVars.srcEp.SubFolder,
-                                                                      dstSub:=PublicVars.dstEp.SubFolder,
+                                                                      srcSub:=PublicVars.SrcEp.SubFolder,
+                                                                      dstSub:=PublicVars.DstEp.SubFolder,
                                                                       copyReparsePoints:=PublicVars.CopyReparsePoints,
                                                                       unchangedBySrcRecord:=unchangedBySrcRecord,
                                                                       includeUnchangedForCompare:=PublicVars.UseCompareContent)
@@ -65,7 +65,7 @@ Friend Module MainProcess_Module
             ' 5. Filter CopyNew / CopyModified items against /lookupdrives and optional /LookupSec.
             If lookupReqs.Count > 0 Then
                 Dim swLookup As Stopwatch = Stopwatch.StartNew()
-                Dim lookupIndex = MftDecode.LookupIndex_Module.BuildLookupIndex(lookupReqs, PublicVars.srcEp, PublicVars.dstEp)
+                Dim lookupIndex = MftDecode.LookupIndex_Module.BuildLookupIndex(lookupReqs, PublicVars.SrcEp, PublicVars.DstEp)
                 Dim beforeCount As Integer = deltas.Count
                 Dim lookupSec As Integer = PublicVars.LookupSec
 
@@ -102,9 +102,9 @@ Friend Module MainProcess_Module
             If srcReq.Session IsNot Nothing Then
                 effectiveSrcRoot = srcReq.Session.CopyRoot
             ElseIf srcReq.LocalSnapshot IsNot Nothing Then
-                effectiveSrcRoot = srcReq.LocalSnapshot.GetSnapshotPath(PublicVars.srcEp.SubFolder)
+                effectiveSrcRoot = srcReq.LocalSnapshot.GetSnapshotPath(PublicVars.SrcEp.SubFolder)
             Else
-                effectiveSrcRoot = PublicVars.srcEp.CopyRoot
+                effectiveSrcRoot = PublicVars.SrcEp.CopyRoot
             End If
 
 
@@ -112,14 +112,14 @@ Friend Module MainProcess_Module
                 Dim id = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}"
                 ConsoleOutput.WriteLineTimeCount(phase:=id, sw:=swCompare, nr:=PublicVars.DeltaTotal, desc:="deltas")
             End If
-            If PublicVars.srcEp.IsRemote Then
+            If PublicVars.SrcEp.IsRemote Then
                 Dim s = $"Source is remote:"
-                ConsoleOutput.WriteLineInfo($"{s.PadLeft(PublicVars.Tab1TimingOutput)} \\{PublicVars.srcEp.ServerName}\{PublicVars.srcEp.DriveLetter}$ " &
+                ConsoleOutput.WriteLineInfo($"{s.PadLeft(PublicVars.Tab1TimingOutput)} \\{PublicVars.SrcEp.ServerName}\{PublicVars.SrcEp.DriveLetter}$ " &
                                             "{NameOf(PublicVars.AgentRunId)}:{PublicVars.AgentRunId}")
             End If
-            If PublicVars.dstEp.IsRemote Then
+            If PublicVars.DstEp.IsRemote Then
                 Dim s = $"Destination is remote:"
-                ConsoleOutput.WriteLineInfo($"{s.PadLeft(PublicVars.Tab1TimingOutput)} \\{PublicVars.dstEp.ServerName}\{PublicVars.dstEp.DriveLetter}$  " &
+                ConsoleOutput.WriteLineInfo($"{s.PadLeft(PublicVars.Tab1TimingOutput)} \\{PublicVars.DstEp.ServerName}\{PublicVars.DstEp.DriveLetter}$  " &
                                             "{NameOf(PublicVars.AgentRunId)}:{PublicVars.AgentRunId}")
             End If
             If PublicVars.RemoteModeAgentStatus <> "" Then
@@ -128,7 +128,7 @@ Friend Module MainProcess_Module
             End If
 
             ' Destination never uses VSS; use the remote UNC CopyRoot when pushing to a remote host.
-            Dim effectiveDstRoot As String = PublicVars.dstEp.CopyRoot
+            Dim effectiveDstRoot As String = PublicVars.DstEp.CopyRoot
 
             Dim swApply As Stopwatch = Stopwatch.StartNew()
             ApplyActions.ApplyDeltas(

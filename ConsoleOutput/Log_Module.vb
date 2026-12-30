@@ -117,7 +117,7 @@ Namespace ConsoleOutput
                                       i As Integer
                                       )
             With PublicVars
-                Console.Title = $"{ .App} { .srcEp.CopyRoot} { .dstEp.CopyRoot} | {action}: {i} / {n} | Total: { .DeltaInx + i} / { .DeltaTotal} | Errors: { .ErrorCount}"
+                Console.Title = $"{ .App} { .SrcEp.CopyRoot} { .DstEp.CopyRoot} | {action}: {i} / {n} | Total: { .DeltaInx + i} / { .DeltaTotal} | Errors: { .ErrorCount}"
             End With
         End Sub
 

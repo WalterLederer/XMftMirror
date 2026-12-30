@@ -38,16 +38,16 @@
         ''' Adds an endpoint to the batch scan list unless its VolumeKey is already queued,
         ''' returning the shared MftReadRequest_ instance so duplicate volume scans are avoided.
         ''' </summary>
-        Friend Function AddReadRequest(
-                                       phase As String,
-                                       ep As MftRemote.MirrorEndpoint_,
-                                       Optional useVss As Boolean = False
-                                       ) As MftReadRequest_
+        Friend Function AddMftReadRequest(
+                                          phase As String,
+                                          ep As MftRemote.MirrorEndpoint_,
+                                          Optional useVss As Boolean = False
+                                          ) As MftReadRequest_
             If String.IsNullOrEmpty(phase) Then
                 Return Nothing
             End If
 
-            Dim req As MftReadRequest_ = GetReadRequest(ep)
+            Dim req As MftReadRequest_ = GetMftReadRequest(ep)
             If req Is Nothing Then
                 req = New MftReadRequest_(phase, ep, useVss)
                 _requests.Add(req)
@@ -60,7 +60,7 @@
             Return req
         End Function
 
-        Private Function GetReadRequest(ep As MftRemote.MirrorEndpoint_) As MftReadRequest_
+        Private Function GetMftReadRequest(ep As MftRemote.MirrorEndpoint_) As MftReadRequest_
             Dim req As MftReadRequest_ = Nothing
             _byVolume.TryGetValue(ep.VolumeKey, req)
             Return req
@@ -70,7 +70,7 @@
         ''' Executes all queued scan requests via ReadEndpointWithProgress, reserving one
         ''' console row per active task and printing timing summaries afterward.
         ''' </summary>
-        Friend Sub ExecuteReads()
+        Friend Sub ExecuteMftReads()
             If _requests.Count = 0 Then
                 Return
             End If

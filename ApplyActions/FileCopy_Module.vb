@@ -110,7 +110,7 @@ Namespace ApplyActions
                     If ConsoleOutput.WriteAction(item.Action, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
 
                         If PublicVars.UseCreateLink Then
-                            Dim linkTarget As String = Path.Combine(PublicVars.srcEp.CopyRoot, item.RelativePath)
+                            Dim linkTarget As String = Path.Combine(PublicVars.SrcEp.CopyRoot, item.RelativePath)
 
                             ' Skip recreating the symlink when it already points to the expected source path.
                             Dim existingInfo As New FileInfo(dstPath)

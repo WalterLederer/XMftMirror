@@ -40,8 +40,8 @@ Friend Module Main_Module
 
         With PublicVars
             Dim parseError As String = Nothing
-            If Not MftRemote.TryParseEndpoint(srcRaw, .srcEp, parseError) OrElse
-               Not MftRemote.TryParseEndpoint(dstRaw, .dstEp, parseError) Then
+            If Not MftRemote.TryParseEndpoint(srcRaw, .SrcEp, parseError) OrElse
+               Not MftRemote.TryParseEndpoint(dstRaw, .DstEp, parseError) Then
                 Console.Error.WriteLine(parseError)
                 Return 1
             End If
@@ -52,7 +52,7 @@ Friend Module Main_Module
             End If
 
             Dim optVss = $"{If(.UseVSS, $" /{ .VssId}", String.Empty)}"
-            ConsoleOutput.WriteLineInfo($"{ .App.PadLeft(PublicVars.Tab1TimingOutput)} ""{ .srcEp.CopyRoot}"" ""{ .dstEp.CopyRoot}"" {optVss}")
+            ConsoleOutput.WriteLineInfo($"{ .App.PadLeft(PublicVars.Tab1TimingOutput)} ""{ .SrcEp.CopyRoot}"" ""{ .DstEp.CopyRoot}"" {optVss}")
         End With
 
         Try
@@ -82,12 +82,12 @@ Friend Module Main_Module
 
             ' Verify local source directories immediately; remote UNC shares are validated
             ' when the transient agent opens the volume or snapshot.
-            If Not .srcEp.IsRemote AndAlso Not IO.Directory.Exists(.srcEp.CopyRoot) Then
-                Console.Error.WriteLine($"Source directory ""{ .srcEp.CopyRoot}"" does not exist.")
+            If Not .SrcEp.IsRemote AndAlso Not IO.Directory.Exists(.SrcEp.CopyRoot) Then
+                Console.Error.WriteLine($"Source directory ""{ .SrcEp.CopyRoot}"" does not exist.")
                 Return 1
             End If
 
-            If .srcEp.IsRemote AndAlso .dstEp.IsRemote Then
+            If .SrcEp.IsRemote AndAlso .DstEp.IsRemote Then
                 Console.Error.WriteLine($"Source and Destination cannot be both remote")
                 Return 1
             End If

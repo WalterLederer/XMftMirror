@@ -52,8 +52,8 @@ Friend Module Public_Module
         Public Property UseCompareContent As Boolean
         Public Property UseNoMft As Boolean
 
-        Public srcEp As MftRemote.MirrorEndpoint_ = Nothing
-        Public dstEp As MftRemote.MirrorEndpoint_ = Nothing
+        Public Property SrcEp As MftRemote.MirrorEndpoint_ = Nothing
+        Public Property DstEp As MftRemote.MirrorEndpoint_ = Nothing
 
         ''' <summary>Controls whether NTFS junctions and symbolic links are replicated.</summary>
         Public ReadOnly Property CopyReparsePoints As Boolean = True
