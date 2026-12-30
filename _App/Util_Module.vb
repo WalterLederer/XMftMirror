@@ -49,30 +49,4 @@ Friend Module Util_Module
         End Using
     End Function
 
-    Public Sub ShowMftDecodeTiming(
-                                   sSrc As String,
-                                   dstDrive As String,
-                                   srcItemsCount As Long,
-                                   dstItemsCount As Long,
-                                   swSrc As Stopwatch,
-                                   swDst As Stopwatch,
-                                   swSrcAndDst As Stopwatch
-                                   )
-
-        Dim srcRemoteID = If(PublicVars.srcEp.IsRemote, "REMOTE ", String.Empty)
-        Dim dstRemoteID = If(PublicVars.dstEp.IsRemote, "REMOTE ", String.Empty)
-
-        Const id = "ReadMft"
-        Dim labelReadSrc = $"{id} Src:"
-        Dim labelReadDst = $"{id} Dst:"
-        Dim labelReadAll = $"{id} S+D:"
-
-        ConsoleOutput.WriteInfo($"{labelReadSrc.PadLeft(Tab1TimingOutput)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItemsCount,10:N0} {srcRemoteID}entries) ""{NormalizeDriveOrPath(sSrc)}""")
-        ConsoleOutput.WriteInfo($"{labelReadDst.PadLeft(Tab1TimingOutput)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItemsCount,10:N0} {dstRemoteID}entries) ""{NormalizeDriveOrPath(dstDrive)}""")
-
-        If Not PublicVars.UseNoParallel Then
-            ConsoleOutput.WriteInfo($"{labelReadAll.PadLeft(Tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
-        End If
-    End Sub
-
 End Module

@@ -12,6 +12,8 @@ Friend Module Public_Module
         Public ReadOnly Property PathSeparator As Char() = New Char() {"\"c, "/"c}
         Public ReadOnly Property NTFS_ROOT_FRN As ULong = 5UL
 
+        Public ReadOnly Property Tab1TimingOutput As Integer = 20
+
         ' Command-line options.
         Public ReadOnly Property VssId As String = "VSS"
         Public ReadOnly Property DryRunId As String = "DRYRUN"
@@ -22,6 +24,17 @@ Friend Module Public_Module
         Public ReadOnly Property NoMftId As String = "NOMFT"
         Public ReadOnly Property IncludeId As String = "INCLUDE"
         Public ReadOnly Property ExcludeId As String = "EXCLUDE"
+
+        ' neue files nicht kopieren, wenn auf den lookup drives bereits files existieren, deren timestamp sich um nicht mehr
+        ' als der angegebene sekunden wert unterscheidet.
+        ' die logik dabei ist, dass neue fotos immer komplett auf die lookup drives kopiert werden
+        ' und danach verwackelte bilder gelöscht werden auf den lookup drives.
+        ' diese gelöschten bilder sollen beim nächsten abgleich aber nicht nochmals kopiert werden (bzw. symlinks angelegt werden).
+        ' es wird angenommen, dass es andere bilder gibt, die nicht gelöscht wurden mit dem timestamp diff von lookupsec.
+        ' dadurch lassen sich diese unnötigen bilder ausfiltern.
+        '
+        ' /LookupSec <sec> ...   Exclude if timestamp diff in seconds of existing files in lookup drives is smaller, e.g. /LookupSec 5
+        Public ReadOnly Property LookupSecId As String = "LOOKUPSEC"
         Public ReadOnly Property LookupDrivesId As String = "LOOKUPDRIVES"
         Public ReadOnly Property CreateLinkId As String = "CREATELINK"
 
@@ -30,6 +43,7 @@ Friend Module Public_Module
         Public Property LookupDrives As Char() = Array.Empty(Of Char)()
         Public Property IncludePatterns As String() = Array.Empty(Of String)
         Public Property ExcludePatterns As String() = Array.Empty(Of String)
+        Public Property LookupSec As Integer = -1
 
         Public Property UseDryRun As Boolean
         Public Property UseVerify As Boolean

@@ -5,6 +5,27 @@ Namespace ConsoleOutput
 
     Friend Module Log_Module
 
+        Public Sub ShowMftDecodeTiming(
+                                       sSrc As String,
+                                       dstDrive As String,
+                                       srcItemsCount As Long,
+                                       dstItemsCount As Long,
+                                       swSrc As Stopwatch,
+                                       swDst As Stopwatch,
+                                       swSrcAndDst As Stopwatch
+                                       )
+
+            Dim srcRemoteID = If(PublicVars.srcEp.IsRemote, "REMOTE ", String.Empty)
+            Dim dstRemoteID = If(PublicVars.dstEp.IsRemote, "REMOTE ", String.Empty)
+            Const id = "ReadMft"
+
+            WriteLineTab1Info(id:=$"{id} Src", sw:=swSrc, nr:=srcItemsCount, s:=$"{srcRemoteID}entries) ""{NormalizeDriveOrPath(sSrc)}""")
+            WriteLineTab1Info(id:=$"{id} Dst", sw:=swDst, nr:=dstItemsCount, s:=$"{dstRemoteID}entries) ""{NormalizeDriveOrPath(dstDrive)}""")
+            If Not PublicVars.UseNoParallel Then
+                WriteLineTab1Info(id:=$"{id} S+D", sw:=swSrcAndDst, nr:=dstItemsCount, s:="(parallel tasks)")
+            End If
+        End Sub
+
         Public Function WriteAction(
                                     action As MftDecode.ETreeDeltaAction,
                                     relativePath As String,
@@ -43,17 +64,21 @@ Namespace ConsoleOutput
                                 ex As Exception
                                 )
             Dim s = $"{GetTimestamp()} [{action}] ""{relativePath}"" -> ERROR: {ex.Message}"
-            WriteError(s)
+            WriteLineError(s)
             PublicVars.ErrorCount += 1
         End Sub
 
-        Public Sub WriteError(s As String
+        Public Sub WriteLineError(s As String
                                 )
             WriteLineColored(s, ConsoleColor.Red)
         End Sub
 
-        Public Sub WriteInfo(line As String)
+        Public Sub WriteLineInfo(line As String)
             WriteLineColored($"{GetTimestamp()} {line}", ConsoleColor.Gray)
+        End Sub
+
+        Public Sub WriteLineTab1Info(id As String, sw As Stopwatch, nr As Long, s As String)
+            WriteLineColored($"{id.PadLeft(PublicVars.Tab1TimingOutput)}: {sw.Elapsed.Seconds,6:F2} s {nr,10:N0} {s}", PublicVars.StatusColor())
         End Sub
 
         Friend Function FormatFileSize(size As Long) As String
@@ -109,31 +134,6 @@ Namespace ConsoleOutput
             With PublicVars
                 Console.Title = $"{ .App} { .srcEp.CopyRoot} { .dstEp.CopyRoot} | {action}: {i} / {n} | Total: { .DeltaInx + i} / { .DeltaTotal} | Errors: { .ErrorCount}"
             End With
-        End Sub
-
-        Public Sub ShowMftDecodeTiming(
-                                       sSrc As String,
-                                       dstDrive As String,
-                                       srcItemsCount As Long,
-                                       dstItemsCount As Long,
-                                       swSrc As Stopwatch,
-                                       swDst As Stopwatch,
-                                       swSrcAndDst As Stopwatch
-                                       )
-
-            Dim srcRemoteID = If(PublicVars.srcEp.IsRemote, "REMOTE ", String.Empty)
-            Dim dstRemoteID = If(PublicVars.dstEp.IsRemote, "REMOTE ", String.Empty)
-
-            Const id = "ReadMft"
-            Dim labelReadSrc = $"{id} Src:"
-            Dim labelReadDst = $"{id} Dst:"
-            Dim labelReadAll = $"{id} S+D:"
-
-            ConsoleOutput.WriteInfo($"{labelReadSrc.PadLeft(Tab1TimingOutput)} {swSrc.Elapsed.TotalSeconds,6:F2} s ({srcItemsCount,10:N0} {srcRemoteID}entries) ""{NormalizeDriveOrPath(sSrc)}""")
-            ConsoleOutput.WriteInfo($"{labelReadDst.PadLeft(Tab1TimingOutput)} {swDst.Elapsed.TotalSeconds,6:F2} s ({dstItemsCount,10:N0} {dstRemoteID}entries) ""{NormalizeDriveOrPath(dstDrive)}""")
-            If Not PublicVars.UseNoParallel Then
-                ConsoleOutput.WriteInfo($"{labelReadAll.PadLeft(Tab1TimingOutput)} {swSrcAndDst.Elapsed.TotalSeconds,6:F2} s (parallel tasks)")
-            End If
         End Sub
 
         Public Function GetRemoteTroubleshootingHint(

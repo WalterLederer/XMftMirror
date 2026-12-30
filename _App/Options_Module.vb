@@ -58,9 +58,25 @@
                     PublicVars.LookupDrives = ParseLookupDrives(opt.Substring(PublicVars.LookupDrivesId.Length + 1))
                 End If
 
+                If opt = PublicVars.LookupSecId Then
+                    If i + 1 < args.Length Then
+                        i += 1
+                        PublicVars.LookupSec = ParseOptValue(args(i))
+                    End If
+                ElseIf OptionWithDelim(opt, checkOption:=PublicVars.LookupSecId) Then
+                    PublicVars.LookupSec = ParseOptValue(opt.Substring(PublicVars.LookupSecId.Length + 1))
+                End If
+
             End With
         Next i
     End Sub
+
+    Private Function ParseOptValue(s As String) As Integer
+        Dim val As Integer = 0
+        If Integer.TryParse(s.Trim(), val) AndAlso val >= 0 Then
+        End If
+        Return val
+    End Function
 
     Private Function OptionWithDelim(
                                      opt As String,
@@ -107,22 +123,23 @@
 Built: { .App} {IO.File.GetLastWriteTime(Environment.ProcessPath):yyyy-MM-dd HH:mm:ss}
 Usage: { .App} <src> <dst> [options]
 
-ADMIN RIGHTS REQUIRED: {PublicVars.App} must be run as Administrator to read the source drive's MFT.
+ADMIN RIGHTS REQUIRED: {PublicVars.App} must be run as Administrator to read the source drive's MFT
 
 options
-    /{ .VssId}        Use Volume Shadow Copy Service (VSS) to read the source drive.
-    /{ .DryRunId}     Show what would be done, but do not actually copy or delete files.
-    /{ .VerifyId}     Verify copied files by comparing their contents (slower, but safer).
-    /{ .NoParallelId} Do not read source and destination MFTs in parallel (useful for debugging).
-    /{ .NoMftId}      Skip reading the $MFT tables and compare files by path and content only (slower, but works on non-NTFS volumes).
-    /{ .CompareId}    Compare source and destination files without making changes (includes content comparison).
+    /{ .VssId}        Use Volume Shadow Copy Service (VSS) to read the source drive
+    /{ .DryRunId}     Show what would be done, but do not actually copy or delete files
+    /{ .VerifyId}     Verify copied files by comparing their contents (slower, but safer)
+    /{ .NoParallelId} Do not read source and destination MFTs in parallel (useful for debugging)
+    /{ .NoMftId}      Skip reading the $MFT tables and compare files by path and content only (slower, but works on non-NTFS volumes)
+    /{ .CompareId}    Compare source and destination files without making changes (includes content comparison)
 
-    /{ .IncludeId}    Include specified files only (useful for filtering), .e.g. /Include ""*.txt,*.jpg""
-    /{ .ExcludeId}    Exclude specified files (useful for filtering), .e.g. /Exclude ""*.tmp""
+    /{ .IncludeId}       Include specified files only (useful for filtering), e.g. /Include ""*.txt,*.jpg""
+    /{ .ExcludeId}       Exclude specified files (useful for filtering), e.g. /Exclude ""*.tmp""
+    /{ .LookupSecId}    Exclude if timestamp diff in seconds of existing files in lookup drives is smaller, e.g. /LookupSec 5
     /{ .LookupDrivesId}  Specify drives to lookup for duplicates to skip (e.g., /LookupDrives ""cde"")
-    /{ .CreateLinkId}    Create symlink only instead of file copy.
+    /{ .CreateLinkId}    Create symlink only instead of file copy
 
-    /{ .AgentId} <id>  INTERNAL USE ONLY: Service/agent mode for remote MFT scanning.
+    /{ .AgentId} <id>    INTERNAL USE ONLY: Service/agent mode for remote MFT scanning
 
 Example: {PublicVars.App} C:\__Daten M:\__Daten /{ .VssId} /{ .VerifyId}
 ")

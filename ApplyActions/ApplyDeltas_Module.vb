@@ -20,22 +20,22 @@ Namespace ApplyActions
             PublicVars.DeltaTotal = deltas.Count
 
             If True Then
-                Dim s As String = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}:"
-                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} {swCompare.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)")
+                Dim id = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}"
+                ConsoleOutput.WriteLineTab1Info(id:=id, sw:=swCompare, nr:=PublicVars.DeltaTotal, s:="deltas")
             End If
             If PublicVars.srcEp.IsRemote Then
                 Dim s = $"Source is remote:"
-                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} \\{PublicVars.srcEp.ServerName}\{PublicVars.srcEp.DriveLetter}$ " &
-                                        "{NameOf(PublicVars.AgentRunId)}:{PublicVars.AgentRunId}")
+                ConsoleOutput.WriteLineInfo($"{s.PadLeft(PublicVars.Tab1TimingOutput)} \\{PublicVars.srcEp.ServerName}\{PublicVars.srcEp.DriveLetter}$ " &
+                                            "{NameOf(PublicVars.AgentRunId)}:{PublicVars.AgentRunId}")
             End If
             If PublicVars.dstEp.IsRemote Then
                 Dim s = $"Destination is remote:"
-                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} \\{PublicVars.dstEp.ServerName}\{PublicVars.dstEp.DriveLetter}$  " &
-                                        "{NameOf(PublicVars.AgentRunId)}:{PublicVars.AgentRunId}")
+                ConsoleOutput.WriteLineInfo($"{s.PadLeft(PublicVars.Tab1TimingOutput)} \\{PublicVars.dstEp.ServerName}\{PublicVars.dstEp.DriveLetter}$  " &
+                                            "{NameOf(PublicVars.AgentRunId)}:{PublicVars.AgentRunId}")
             End If
             If PublicVars.RemoteModeAgentStatus <> "" Then
                 Dim s = $"Remote agent:"
-                ConsoleOutput.WriteInfo($"{s.PadLeft(Tab1TimingOutput)} {PublicVars.RemoteModeAgentStatus}")
+                ConsoleOutput.WriteLineInfo($"{s.PadLeft(PublicVars.Tab1TimingOutput)} {PublicVars.RemoteModeAgentStatus}")
             End If
 
             Dim swApply As Stopwatch = Stopwatch.StartNew()
@@ -45,10 +45,7 @@ Namespace ApplyActions
                                      deltas:=deltas,
                                      unchangedBySrcRecord:=unchangedBySrcRecord)
             swApply.Stop()
-
-            Dim labelApply As String = $"{NameOf(ApplyActions.ApplyDeltas)}:"
-            Dim inf = $"{labelApply.PadLeft(Tab1TimingOutput)} {swApply.Elapsed.TotalSeconds,6:F2} s ({PublicVars.DeltaTotal,10:N0} deltas)"
-            ConsoleOutput.WriteLineColored(inf, PublicVars.StatusColor())
+            ConsoleOutput.WriteLineTab1Info(id:=$"{NameOf(ApplyActions.ApplyDeltas)}", sw:=swApply, nr:=PublicVars.DeltaTotal, s:="deltas")
         End Sub
 
 

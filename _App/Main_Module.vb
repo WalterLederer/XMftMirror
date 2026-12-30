@@ -3,8 +3,6 @@
 ''' </summary>
 Friend Module Main_Module
 
-    Public ReadOnly Property Tab1TimingOutput As Integer = 20
-
     ''' <summary>
     ''' Parses CLI arguments, handles one-shot remote agent startup (/agent), validates
     ''' source and destination endpoints, and runs the mirror pipeline.
@@ -46,8 +44,8 @@ Friend Module Main_Module
         End If
 
         With PublicVars
-            ConsoleOutput.WriteInfo($"{ .App.PadLeft(Tab1TimingOutput)} ""{ .srcEp.CopyRoot}"" ""{ .dstEp.CopyRoot}""" &
-                                    $"{If(.UseVSS, $" /{ .VssId}", String.Empty)}")
+            ConsoleOutput.WriteLineInfo($"{ .App.PadLeft(PublicVars.Tab1TimingOutput)} ""{ .srcEp.CopyRoot}"" ""{ .dstEp.CopyRoot}""" &
+                                        $"{If(.UseVSS, $" /{ .VssId}", String.Empty)}")
         End With
 
         Try
@@ -67,7 +65,7 @@ Friend Module Main_Module
             Dim savedColor As ConsoleColor = Console.ForegroundColor
             Try
                 Console.ForegroundColor = ConsoleColor.Red
-                ConsoleOutput.WriteError($"Fatal error: {ex.Message}")
+                ConsoleOutput.WriteLineError($"Fatal error: {ex.Message}")
             Finally
                 Console.ForegroundColor = savedColor
             End Try
@@ -75,7 +73,7 @@ Friend Module Main_Module
         End Try
 
         If PublicVars.ErrorCount > 0 Then
-            ConsoleOutput.WriteError($"{PublicVars.ErrorCount} error(s) occurred.")
+            ConsoleOutput.WriteLineError($"{PublicVars.ErrorCount} error(s) occurred.")
             Return 1
         End If
 
@@ -180,7 +178,8 @@ Friend Module Main_Module
         End If
         swSrcAndDst.Stop()
 
-        ShowMftDecodeTiming(sSrc, dstDrive, srcItems.Count, dstItems.Count, swSrc, swDst, swSrcAndDst)
+        ConsoleOutput.ShowMftDecodeTiming(sSrc:=sSrc, dstDrive:=dstDrive, srcItemsCount:=srcItems.Count, dstItemsCount:=dstItems.Count,
+                                          swSrc:=swSrc, swDst:=swDst, swSrcAndDst:=swSrcAndDst)
 
         Dim swCompare As Stopwatch = Stopwatch.StartNew()
         Dim unchangedBySrcRecord As Dictionary(Of ULong, String) = Nothing

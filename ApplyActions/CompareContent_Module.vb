@@ -1,4 +1,5 @@
 ﻿Imports System.IO
+Imports System.Net.WebRequestMethods
 
 Namespace ApplyActions
 
@@ -18,6 +19,8 @@ Namespace ApplyActions
                                        deltas As List(Of MftDecode.TreeDeltaItem_)
                                        )
 
+            Dim swCompare As New Stopwatch
+            swCompare.Start()
             Dim itemsToCompare = deltas.Where(Function(d) d.Action = MftDecode.ETreeDeltaAction.CompareContent).
                                         OrderBy(Function(d) d.SrcRecordIndex).
                                         ToList()
@@ -35,9 +38,10 @@ Namespace ApplyActions
                 ItemContentCompare(srcRoot, dstRoot, comparedSrcRecords, srcBuf, dstBuf, item)
             Next item
 
-            Dim labelCompare = "Compare summary:"
-            ConsoleOutput.WriteInfo($"{labelCompare.PadLeft(Tab1TimingOutput)} {_checkedFiles:N0} files checked, " &
-                                    $"{ConsoleOutput.FormatFileSize(_totalBytesCompared)} read per side, {_mismatchCount:N0} mismatch(es)")
+            swCompare.Stop()
+            ConsoleOutput.WriteLineTab1Info(id:="Compare checks", sw:=swCompare, nr:=_checkedFiles, s:="files checked")
+            ConsoleOutput.WriteLineTab1Info(id:="Compare mismatches", sw:=swCompare, nr:=_mismatchCount, s:="mismatch(es)")
+            ConsoleOutput.WriteLineTab1Info(id:="Compare totalbytes", sw:=swCompare, nr:=_totalBytesCompared, s:=$"{ConsoleOutput.FormatFileSize(_totalBytesCompared)} read per side")
         End Sub
 
         Private Sub ItemContentCompare(
@@ -66,8 +70,8 @@ Namespace ApplyActions
                 If Not isEqual Then
                     _mismatchCount += 1L
                     PublicVars.ErrorCount += 1
-                    Dim srcTs As Date = File.GetLastWriteTimeUtc(srcPath)
-                    Dim dstTs As Date = File.GetLastWriteTimeUtc(dstPath)
+                    Dim srcTs As Date = IO.File.GetLastWriteTimeUtc(srcPath)
+                    Dim dstTs As Date = IO.File.GetLastWriteTimeUtc(dstPath)
                     Dim srcLen As Long = New FileInfo(srcPath).Length
                     Dim dstLen As Long = New FileInfo(dstPath).Length
                     ConsoleOutput.WriteAction(MftDecode.ETreeDeltaAction.CopyModified, item.RelativePath, srcTs, srcLen, dstTs, dstLen)

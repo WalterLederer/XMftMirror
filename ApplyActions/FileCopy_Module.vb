@@ -110,11 +110,20 @@ Namespace ApplyActions
                     If ConsoleOutput.WriteAction(item.Action, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
 
                         If PublicVars.UseCreateLink Then
+                            Dim linkTarget As String = Path.Combine(PublicVars.srcEp.CopyRoot, item.RelativePath)
+
+                            ' Skip recreating the symlink when it already points to the expected source path.
+                            Dim existingInfo As New FileInfo(dstPath)
+                            If existingInfo.Exists AndAlso
+                                    (existingInfo.Attributes And FileAttributes.ReparsePoint) <> 0 AndAlso
+                                    String.Equals(existingInfo.LinkTarget, linkTarget, StringComparison.OrdinalIgnoreCase) Then
+                                Return
+                            End If
+
                             If ConsoleOutput.WriteAction(MftDecode.ETreeDeltaAction.CopyReparse, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
-                                If File.Exists(dstPath) Then
+                                If existingInfo.Exists Then
                                     File.Delete(dstPath)
                                 End If
-                                Dim linkTarget As String = Path.Combine(PublicVars.srcEp.CopyRoot, item.RelativePath)
                                 Dim flags As UInteger = SYMBOLIC_LINK_FLAG_FILE Or SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE
                                 If Not CreateSymbolicLinkW(dstPath, linkTarget, flags) Then
                                     Throw New ComponentModel.Win32Exception(

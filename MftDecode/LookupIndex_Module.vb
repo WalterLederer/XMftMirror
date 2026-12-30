@@ -1,4 +1,6 @@
 ﻿
+Imports System.IO.Enumeration
+
 Namespace MftDecode
 
     ''' <summary>
@@ -36,10 +38,25 @@ Namespace MftDecode
             End Function
         End Structure
 
-        Private NotInheritable Class LookupFileIndex_
-            Private ReadOnly _ticksByKey As New Dictionary(Of LookupKey_, List(Of Long))()
+        Public NotInheritable Class LookupFileIndex_
 
-            Friend Sub Add(name As String, size As Long, lastWriteUtcTicks As Long)
+            Private ReadOnly _ticksByKey As New Dictionary(Of LookupKey_, List(Of Long))
+
+            Public ReadOnly Property Count As Integer
+                Get
+                    Return _allTicks.Count
+                End Get
+            End Property
+
+            Private ReadOnly _allTicks As New List(Of Long)
+            Private _sortedTicks As Long() = Array.Empty(Of Long)
+
+            Friend Sub Add(
+                           name As String,
+                           size As Long,
+                           lastWriteUtcTicks As Long
+                           )
+
                 Dim key As New LookupKey_(name, size)
                 Dim ticksList As List(Of Long) = Nothing
                 If Not _ticksByKey.TryGetValue(key, ticksList) Then
@@ -47,9 +64,15 @@ Namespace MftDecode
                     _ticksByKey(key) = ticksList
                 End If
                 ticksList.Add(lastWriteUtcTicks)
+                _allTicks.Add(lastWriteUtcTicks)
             End Sub
 
-            Friend Function ContainsMatch(fileName As String, size As Long, lastWriteUtcTicks As Long) As Boolean
+            Friend Sub FinalizeTimestampIndex()
+                _sortedTicks = _allTicks.ToArray()
+                Array.Sort(_sortedTicks)
+            End Sub
+
+            Public Function ContainsMatch(fileName As String, size As Long, lastWriteUtcTicks As Long) As Boolean
                 Dim key As New LookupKey_(fileName, size)
                 Dim ticksList As List(Of Long) = Nothing
                 If Not _ticksByKey.TryGetValue(key, ticksList) Then
@@ -61,6 +84,36 @@ Namespace MftDecode
                         Return True
                     End If
                 Next candidateTicks
+                Return False
+            End Function
+
+            ''' <summary>
+            ''' Returns True when any indexed file on the lookup drives has a LastWriteTimeUtc
+            ''' within +/- maxDiffSeconds of lastWriteUtcTicks.
+            ''' </summary>
+            Public Function ContainsTimestampWithin(lastWriteUtcTicks As Long, maxDiffSeconds As Integer) As Boolean
+                If maxDiffSeconds < 0 OrElse _sortedTicks.Length = 0 Then
+                    Return False
+                End If
+
+                Dim toleranceTicks As Long = CLng(maxDiffSeconds) * TimeSpan.TicksPerSecond
+                Dim idx As Integer = Array.BinarySearch(_sortedTicks, lastWriteUtcTicks)
+                If idx >= 0 Then
+                    Return True
+                End If
+
+                ' Bitwise complement gives the insertion index of the first timestamp greater than target.
+                Dim insertPos As Integer = Not idx
+                If insertPos < _sortedTicks.Length AndAlso
+                   Math.Abs(_sortedTicks(insertPos) - lastWriteUtcTicks) <= toleranceTicks Then
+                    Return True
+                End If
+
+                If insertPos > 0 AndAlso
+                   Math.Abs(lastWriteUtcTicks - _sortedTicks(insertPos - 1)) <= toleranceTicks Then
+                    Return True
+                End If
+
                 Return False
             End Function
 
@@ -82,6 +135,8 @@ Namespace MftDecode
                                           dstItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_)
                                           ) As LookupFileIndex_
 
+            Dim swLookup As New Stopwatch
+            swLookup.Start()
             Dim index As New LookupFileIndex_()
             If lookupDrives Is Nothing OrElse lookupDrives.Length = 0 Then
                 Return index
@@ -125,6 +180,12 @@ Namespace MftDecode
                 CollectDriveFiles(driveItems, excludedRoots, index)
             Next drive
 
+            index.FinalizeTimestampIndex()
+            swLookup.Stop()
+
+            Dim drivesText = String.Join(",", lookupDrives.Select(Function(d) $"{Char.ToUpperInvariant(d)}:"))
+            ConsoleOutput.WriteLineTab1Info(id:="LookupIndex", sw:=swLookup, nr:=index.Count, s:=$"files indexed on {drivesText}")
+
             Return index
         End Function
 
@@ -132,9 +193,8 @@ Namespace MftDecode
                                          items As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
                                          subFolder As String
                                          ) As ULong
-            Dim segments As String() = If(subFolder, String.Empty).Split(
-                                                                         PublicVars.PathSeparator,
-                                                                         StringSplitOptions.RemoveEmptyEntries)
+
+            Dim segments As String() = If(subFolder, String.Empty).Split(PublicVars.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             If segments.Length = 0 Then
                 ' Entire volume root is excluded.
                 Return PublicVars.NTFS_ROOT_FRN
@@ -216,7 +276,7 @@ Namespace MftDecode
 
                     If item.IsDirectory Then
                         pending.Push(kid.Id)
-                    Else
+                    ElseIf MatchesLookupPatterns(kid.Name) Then                                    ' file is in filter list (include, exclude)
                         index.Add(kid.Name, item.Size, item.LastWriteUtcTicks)
                     End If
                 Next kid
@@ -244,22 +304,61 @@ Namespace MftDecode
                                                                             dstSub,
                                                                             dstItems)
 
-            Dim beforeCount As Integer = deltas.Count
-            deltas.RemoveAll(
-                             Function(d)
-                                 Return (
-                                            d.Action = MftDecode.ETreeDeltaAction.CopyNew OrElse
-                                            d.Action = MftDecode.ETreeDeltaAction.CopyModified
-                                        ) AndAlso
-                                        lookupIndex.ContainsMatch(IO.Path.GetFileName(d.RelativePath), d.Size, d.LastWriteUtcTicks)
-                             End Function
-                            )
+            Dim beforeCount As Long = deltas.Count
+            Dim lookupSec As Integer = PublicVars.LookupSec
+            deltas.RemoveAll(Function(d)
+                                 If d.Action = MftDecode.ETreeDeltaAction.CopyNew OrElse
+                                    d.Action = MftDecode.ETreeDeltaAction.CopyModified Then
+
+                                     If lookupIndex.ContainsMatch(                                 ' remove delta if found in lookup drives
+                                            IO.Path.GetFileName(d.RelativePath),
+                                            d.Size,
+                                            d.LastWriteUtcTicks) Then
+                                         Return True
+                                     End If
+                                 End If
+
+                                 If lookupSec >= 0 AndAlso d.Action = MftDecode.ETreeDeltaAction.CopyNew Then ' remove delta if timestamp diff ok in lookup drives
+                                     Return lookupIndex.ContainsTimestampWithin(d.LastWriteUtcTicks, lookupSec)
+                                 End If
+
+                                 Return False
+                             End Function)
+
             swLookup.Stop()
 
-            Dim skipped As Integer = beforeCount - deltas.Count
-            Dim labelLookup As String = "LookupDrives:"
-            ConsoleOutput.WriteInfo($"{labelLookup.PadLeft(Tab1TimingOutput)} {swLookup.Elapsed.TotalSeconds,6:F2} s ({skipped,10:N0} skipped)")
+            ConsoleOutput.WriteLineTab1Info(id:="LookupDrives", sw:=swLookup, nr:=beforeCount - deltas.Count, s:="skipped")
         End Sub
+
+        Private Function MatchesLookupPatterns(
+                                               fileName As String
+                                               ) As Boolean
+            With PublicVars
+                If .IncludePatterns IsNot Nothing AndAlso .IncludePatterns.Length > 0 Then
+                    Dim matchedInclude As Boolean = False
+                    For Each pattern In .IncludePatterns
+                        If FileSystemName.MatchesSimpleExpression(pattern, fileName, ignoreCase:=True) Then
+                            matchedInclude = True
+                            Exit For
+                        End If
+                    Next pattern
+
+                    If Not matchedInclude Then
+                        Return False
+                    End If
+                End If
+
+                If .ExcludePatterns IsNot Nothing AndAlso .ExcludePatterns.Length > 0 Then
+                    For Each pattern In .ExcludePatterns
+                        If FileSystemName.MatchesSimpleExpression(pattern, fileName, ignoreCase:=True) Then
+                            Return False
+                        End If
+                    Next pattern
+                End If
+            End With
+
+            Return True
+        End Function
 
     End Module
 

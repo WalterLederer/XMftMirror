@@ -38,27 +38,28 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 
 ## Usage
 
-### Single Local Mirror
+### Mirror
 
 ```bat
 Usage: XMftMirror <src> <dst> [options]
 
-ADMIN RIGHTS REQUIRED: must be run as Administrator to read the source drive's MFT.
+ADMIN RIGHTS REQUIRED: must be run as Administrator to read the source drive's MFT
 
 options
-    /vss        Use Volume Shadow Copy Service (VSS) to read the source drive. 
-    /dryRun     Show what would be done, but do not actually copy or delete files.
-    /verify     Verify copied files by comparing their contents (slower, but safer).
-    /noParallel Do not read source and destination MFTs in parallel (useful for debugging).
-    /NoMft      Skip reading the $MFT tables and compare files by path and content only (slower, but works on non-NTFS volumes).
-    /Compare    Compare source and destination files without making changes (includes content comparison).
+    /vss        Use Volume Shadow Copy Service (VSS) to read the source drive
+    /dryRun     Show what would be done, but do not actually copy or delete files
+    /verify     Verify copied files by comparing their contents (slower, but safer)
+    /noParallel Do not read source and destination MFTs in parallel (useful for debugging)
+    /NoMft      Skip reading the $MFT tables and compare files by path and content only (slower, but works on non-NTFS volumes)
+    /Compare    Compare source and destination files without making changes (includes content comparison)
 
-    /Include    Include specified files only (useful for filtering), .e.g. /Include ""*.txt,*.jpg""
-    /Exclude    Exclude specified files (useful for filtering), .e.g. /Exclude ""*.tmp""
+    /Include       Include specified files only (useful for filtering), e.g. /Include ""*.txt,*.jpg""
+    /Exclude       Exclude specified files (useful for filtering), e.g. /Exclude ""*.tmp""
+    /LookupSec    Exclude if timestamp diff in seconds of existing files in lookup drives is smaller, e.g. /LookupSec 5
     /LookupDrives  Specify drives to lookup for duplicates to skip (e.g., /LookupDrives ""cde"")
-    /CreateLinkId  Create symlink only instead of file copy.
+    /CreateLink    Create symlink only instead of file copy
 
-    /agent <id> INTERNAL USE ONLY: Use remote agent to read the source drive, e.g. \\hase\C$\__Daten M:\__Daten 
+    /agent <id>    INTERNAL USE ONLY: Use remote agent to read the source drive, e.g. \\hase\C$\__Daten M:\__Daten 
 ```
 
 Examples:
