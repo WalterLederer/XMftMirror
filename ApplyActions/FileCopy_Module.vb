@@ -245,7 +245,7 @@ Namespace ApplyActions
                         copiedBytes += read
 
                         ConsoleOutput.UpdateProgressIfSlow("Copy", label, copiedBytes, totalBytes,
-                                                           totalSw:=sw, phaseSw:=phaseSw,
+                                                           swTotal:=sw, swPhase:=phaseSw,
                                                            lastUpdateMs, progressShown, lastLineLength,
                                                            progressRow:=progressRow)
                     End While
@@ -297,7 +297,7 @@ Namespace ApplyActions
                         verifiedBytes += read
                         ConsoleOutput.UpdateProgressIfSlow(
                                                            "Verify", label, verifiedBytes, totalVerifyBytes,
-                                                           totalSw:=sw, phaseSw:=phaseSw,
+                                                           swTotal:=sw, swPhase:=phaseSw,
                                                            lastUpdateMs, progressShown, lastLineLength,
                                                            progressRow:=progressRow)
                     End While

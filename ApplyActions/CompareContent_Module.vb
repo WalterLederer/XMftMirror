@@ -1,5 +1,4 @@
 ﻿Imports System.IO
-Imports System.Net.WebRequestMethods
 
 Namespace ApplyActions
 
@@ -39,6 +38,7 @@ Namespace ApplyActions
             Next item
 
             swCompare.Stop()
+            ConsoleOutput.ClearProgressLine(Console.WindowWidth)
             ConsoleOutput.WriteLineTimeCount(phase:="Compare checks", sw:=swCompare, nr:=_checkedFiles, desc:="files checked")
             ConsoleOutput.WriteLineTimeCount(phase:="Compare mismatches", sw:=swCompare, nr:=_mismatchCount, desc:="mismatch(es)")
             ConsoleOutput.WriteLineTimeCount(phase:="Compare totalbytes", sw:=swCompare, nr:=_totalBytesCompared, desc:=$"{ConsoleOutput.FormatFileSize(_totalBytesCompared)} read per side")
@@ -91,12 +91,14 @@ Namespace ApplyActions
                                            ByRef bytesReadPerSide As Long
                                            ) As Boolean
             bytesReadPerSide = 0L
-            Dim sw As Stopwatch = Stopwatch.StartNew()
-            Dim phaseSw As Stopwatch = Stopwatch.StartNew()
+            Dim swCompare As Stopwatch = Stopwatch.StartNew()
+            Dim swPhase As Stopwatch = Stopwatch.StartNew()
             Dim lastUpdateMs As Long = 0L
             Dim progressShown As Boolean = False
             Dim lastLineLength As Integer = 0
-            Dim progressRow As Integer = -1
+
+            ConsoleOutput.ClearProgressLine(Console.WindowWidth)
+            ConsoleOutput.WriteColored(vbCr, PublicVars.StatusColor())
 
             Try
                 Using srcStream As New FileStream(srcPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, srcBuf.Length, FileOptions.SequentialScan),
@@ -124,19 +126,21 @@ Namespace ApplyActions
                             Return False
                         End If
 
-                        ConsoleOutput.UpdateProgressIfSlow(
-                                                           "Cmp", displayPath, bytesReadPerSide, totalBytes,
-                                                           totalSw:=sw, phaseSw:=phaseSw,
-                                                           lastUpdateMs:=lastUpdateMs, progressShown:=progressShown,
-                                                           lastLineLength:=lastLineLength, progressRow:=progressRow)
+                        Dim progressRow As Integer = Console.CursorTop
+                        ConsoleOutput.UpdateProgressAtRow(
+                                                          phase:="Compare", label:=displayPath,
+                                                          doneBytes:=bytesReadPerSide, totalBytes:=totalBytes,
+                                                          swTotal:=swCompare, swPhase:=swPhase,
+                                                          lastUpdateMs:=lastUpdateMs, progressShown:=progressShown,
+                                                          lastLineLength:=lastLineLength, rowIndex:=progressRow)
                     End While
                 End Using
 
             Finally
-                sw.Stop()
-                phaseSw.Stop()
+                swCompare.Stop()
+                swPhase.Stop()
                 If progressShown Then
-                    ConsoleOutput.ClearProgressLine(lastLineLength)
+                    ConsoleOutput.WriteColored(vbCr, PublicVars.StatusColor())
                 End If
             End Try
 

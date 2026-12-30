@@ -90,8 +90,8 @@
                 Dim firstRow As Integer = ConsoleOutput.ReserveProgressRows(_requests.Count)
                 Try
                     Dim tasks(_requests.Count - 1) As Task
-                    For i As Integer = 0 To _requests.Count - 1
-                        Dim currentReq As MftReadRequest_ = _requests(i)
+                    For i = 0 To _requests.Count - 1
+                        Dim currentReq = _requests(i)
                         Dim targetRow As Integer = If(firstRow >= 0, firstRow + i, -1)
                         tasks(i) = Task.Run(Sub() ExecuteSingleRequest(currentReq, targetRow))
                     Next i

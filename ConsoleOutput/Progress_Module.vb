@@ -45,8 +45,8 @@
                                         label As String,
                                         doneBytes As Long,
                                         totalBytes As Long,
-                                        totalSw As Stopwatch,
-                                        phaseSw As Stopwatch,
+                                        swTotal As Stopwatch,
+                                        swPhase As Stopwatch,
                                         ByRef lastUpdateMs As Long,
                                         ByRef progressShown As Boolean,
                                         ByRef lastLineLength As Integer,
@@ -54,7 +54,7 @@
                                         )
             RenderProgress(
                            phase, label, doneBytes, totalBytes,
-                           totalSw, phaseSw,
+                           swTotal, swPhase,
                            lastUpdateMs, progressShown, lastLineLength,
                            progressRow,
                            captureRowOnFirstDraw:=True)
@@ -68,8 +68,8 @@
                                        label As String,
                                        doneBytes As Long,
                                        totalBytes As Long,
-                                       totalSw As Stopwatch,
-                                       phaseSw As Stopwatch,
+                                       swTotal As Stopwatch,
+                                       swPhase As Stopwatch,
                                        ByRef lastUpdateMs As Long,
                                        ByRef progressShown As Boolean,
                                        ByRef lastLineLength As Integer,
@@ -82,7 +82,7 @@
             Dim targetRow As Integer = rowIndex
             RenderProgress(
                            phase, label, doneBytes, totalBytes,
-                           totalSw, phaseSw,
+                           swTotal, swPhase,
                            lastUpdateMs, progressShown, lastLineLength,
                            targetRow,
                            captureRowOnFirstDraw:=False)
