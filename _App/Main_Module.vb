@@ -9,7 +9,33 @@ Friend Module Main_Module
     ''' Returns 0 on success, 1 on argument or per-item errors, and 2 on fatal failures.
     ''' </summary>
     Public Function Main(args As String()) As Integer
+        Try
+            Dim ret = Init(args)
+            If ret = 0 Then
+                ProcessAll()
+            Else
+                PublicVars.ErrorCount += 1
+            End If
 
+        Catch ex As Exception
+            Dim savedColor As ConsoleColor = Console.ForegroundColor
+            Try
+                Console.ForegroundColor = ConsoleColor.Red
+                ConsoleOutput.WriteLineError($"Fatal error: {ex.Message}")
+            Finally
+                Console.ForegroundColor = savedColor
+            End Try
+            Return 2
+        End Try
+
+        If PublicVars.ErrorCount > 0 Then
+            Return ExitWithOptionalPause(1)
+        End If
+
+        Return 0
+    End Function
+
+    Private Function Init(args() As String) As Integer
         AddHandler Console.CancelKeyPress, Sub(sender, e) ConsoleOutput.RestoreCursorVisible()
 
         ' Handle SCM/service startup immediately before requiring <src> and <dst> arguments.
@@ -54,24 +80,6 @@ Friend Module Main_Module
             Dim optVss = $"{If(.UseVSS, $" /{ .VssId}", String.Empty)}"
             ConsoleOutput.WriteLineInfo($"{ .App.PadLeft(PublicVars.Tab1TimingOutput)} ""{ .SrcEp.CopyRoot}"" ""{ .DstEp.CopyRoot}"" {optVss}")
         End With
-
-        Try
-            ProcessAll()
-
-        Catch ex As Exception
-            Dim savedColor As ConsoleColor = Console.ForegroundColor
-            Try
-                Console.ForegroundColor = ConsoleColor.Red
-                ConsoleOutput.WriteLineError($"Fatal error: {ex.Message}")
-            Finally
-                Console.ForegroundColor = savedColor
-            End Try
-            Return 2
-        End Try
-
-        If PublicVars.ErrorCount > 0 Then
-            Return ExitWithOptionalPause(1)
-        End If
 
         Return 0
     End Function
