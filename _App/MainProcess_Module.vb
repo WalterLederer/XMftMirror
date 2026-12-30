@@ -108,10 +108,6 @@ Friend Module MainProcess_Module
             End If
 
 
-            If True Then
-                Dim id = $"{NameOf(MftDecode.MftTreeDiff_Module.CompareSubtrees)}"
-                ConsoleOutput.WriteLineTimeCount(phase:=id, sw:=swCompare, nr:=PublicVars.DeltaTotal, desc:="deltas")
-            End If
             If PublicVars.SrcEp.IsRemote Then
                 Dim s = $"Source is remote:"
                 ConsoleOutput.WriteLineInfo($"{s.PadLeft(PublicVars.Tab1TimingOutput)} \\{PublicVars.SrcEp.ServerName}\{PublicVars.SrcEp.DriveLetter}$ " &

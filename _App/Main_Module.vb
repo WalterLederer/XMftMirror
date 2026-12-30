@@ -13,6 +13,8 @@ Friend Module Main_Module
             Dim ret = Init(args)
             If ret = 0 Then
                 ProcessAll()
+            ElseIf ret < 0 Then
+                Return 0
             Else
                 PublicVars.ErrorCount += 1
             End If
@@ -22,10 +24,10 @@ Friend Module Main_Module
             Try
                 Console.ForegroundColor = ConsoleColor.Red
                 ConsoleOutput.WriteLineError($"Fatal error: {ex.Message}")
+                PublicVars.ErrorCount += 1
             Finally
                 Console.ForegroundColor = savedColor
             End Try
-            Return 2
         End Try
 
         If PublicVars.ErrorCount > 0 Then
@@ -45,11 +47,12 @@ Friend Module Main_Module
 
             If firstFlag = PublicVars.AgentId Then
                 If args.Length >= 2 AndAlso Not String.IsNullOrWhiteSpace(args(1)) Then
-                    Dim id = args(1).Trim().Trim(""""c)
+                    Dim id = args(1).TrimQuotes
                     PublicVars.AgentRunId = IO.Path.GetFileName(id)
                     MftRemote.RunAsOneShotService()
                     Return 0
                 End If
+
                 ShowUsage()
                 Return 1
             End If
@@ -57,12 +60,15 @@ Friend Module Main_Module
 
         If args Is Nothing OrElse args.Length < 2 Then
             ShowUsage()
-            Return 1
+            Return -1
         End If
 
         Dim srcRaw = args(0).Trim()
         Dim dstRaw = args(1).Trim()
-        DecodeOptions(args)
+        Dim retOpt = DecodeOptions(args)
+        If retOpt <> 0 Then
+            Return retOpt
+        End If
 
         With PublicVars
             Dim parseError As String = Nothing
@@ -78,7 +84,7 @@ Friend Module Main_Module
             End If
 
             Dim optVss = $"{If(.UseVSS, $" /{ .VssId}", String.Empty)}"
-            ConsoleOutput.WriteLineInfo($"{ .App.PadLeft(PublicVars.Tab1TimingOutput)} ""{ .SrcEp.CopyRoot}"" ""{ .DstEp.CopyRoot}"" {optVss}")
+            ConsoleOutput.WriteLineInfo($"{ .App.PadLeft(PublicVars.Tab1TimingOutput)} { .SrcEp.CopyRoot.Quote} { .DstEp.CopyRoot.Quote} {optVss}")
         End With
 
         Return 0
@@ -114,7 +120,7 @@ Friend Module Main_Module
             ' Verify local source directories immediately; remote UNC shares are validated
             ' when the transient agent opens the volume or snapshot.
             If Not .SrcEp.IsRemote AndAlso Not IO.Directory.Exists(.SrcEp.CopyRoot) Then
-                Console.Error.WriteLine($"Source directory ""{ .SrcEp.CopyRoot}"" does not exist.")
+                Console.Error.WriteLine($"Source directory { .SrcEp.CopyRoot.Quote} does not exist.")
                 Return 1
             End If
 

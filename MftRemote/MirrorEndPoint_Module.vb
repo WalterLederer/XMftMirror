@@ -54,7 +54,7 @@ Namespace MftRemote
             End If
 
             ' Remove surrounding whitespace and optional enclosing double quotes.
-            Dim trimmed As String = raw.Trim().Trim(""""c)
+            Dim trimmed As String = raw.TrimQuotes
             If String.IsNullOrWhiteSpace(trimmed) Then
                 errorMessage = "Empty path argument."
                 Return False

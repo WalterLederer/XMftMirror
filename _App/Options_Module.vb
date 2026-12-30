@@ -8,11 +8,12 @@
     ''' Extracts the positional source/destination arguments and applies optional CLI flags
     ''' (accepting both "/" and "-" prefixes, case-insensitively).
     ''' </summary>
-    Public Sub DecodeOptions(args() As String)
+    Public Function DecodeOptions(args() As String) As Integer
         For i As Integer = 2 To args.Length - 1
             Dim opt = GetOptionI(args, i)
 
             With PublicVars
+                Dim ok = True
                 Select Case opt
                     Case .VssId
                         .UseVSS = True
@@ -30,46 +31,62 @@
                         .UseNoMft = True
                     Case .CreateLinkId
                         .UseCreateLink = True
+                    Case Else
+                        ok = False
                 End Select
 
-                ' support /exclude *.tmp,*.bak, /exclude:*.tmp,*.bak and /exclude=*.tmp,*.bak mit , or ; as delims
-                If opt = PublicVars.IncludeId Then
-                    If i + 1 < args.Length Then
-                        i += 1
-                        PublicVars.IncludePatterns = ParsePatternList(args(i))
-                    End If
-                ElseIf OptionWithDelim(opt, checkOption:=PublicVars.IncludeId) Then
-                    PublicVars.IncludePatterns = ParsePatternList(opt.Substring(PublicVars.IncludeId.Length + 1))
+                If Not ok Then
+                    ok = True
 
-                ElseIf opt = PublicVars.ExcludeId Then
-                    If i + 1 < args.Length Then
-                        i += 1
-                        PublicVars.ExcludePatterns = ParsePatternList(args(i))
-                    End If
-                ElseIf OptionWithDelim(opt, checkOption:=PublicVars.ExcludeId) Then
-                    PublicVars.ExcludePatterns = ParsePatternList(opt.Substring(PublicVars.ExcludeId.Length + 1))
+                    ' support /exclude *.tmp,*.bak, /exclude:*.tmp,*.bak and /exclude=*.tmp,*.bak mit , or ; as delims
+                    If opt = PublicVars.IncludeId Then
+                        If i + 1 < args.Length Then
+                            i += 1
+                            PublicVars.IncludePatterns = ParsePatternList(args(i))
+                        End If
+                    ElseIf OptionWithDelim(opt, checkOption:=PublicVars.IncludeId) Then
+                        PublicVars.IncludePatterns = ParsePatternList(opt.Substring(PublicVars.IncludeId.Length + 1))
 
-                ElseIf opt = PublicVars.LookupDrivesId Then
-                    If i + 1 < args.Length Then
-                        i += 1
-                        PublicVars.LookupDrives = ParseLookupDrives(args(i))
-                    End If
-                ElseIf OptionWithDelim(opt, checkOption:=PublicVars.LookupDrivesId) Then
-                    PublicVars.LookupDrives = ParseLookupDrives(opt.Substring(PublicVars.LookupDrivesId.Length + 1))
-                End If
+                    ElseIf opt = PublicVars.ExcludeId Then
+                        If i + 1 < args.Length Then
+                            i += 1
+                            PublicVars.ExcludePatterns = ParsePatternList(args(i))
+                        End If
+                    ElseIf OptionWithDelim(opt, checkOption:=PublicVars.ExcludeId) Then
+                        PublicVars.ExcludePatterns = ParsePatternList(opt.Substring(PublicVars.ExcludeId.Length + 1))
 
-                If opt = PublicVars.LookupSecId Then
-                    If i + 1 < args.Length Then
-                        i += 1
-                        PublicVars.LookupSec = ParseOptValue(args(i))
+                    ElseIf opt = PublicVars.LookupDrivesId Then
+                        If i + 1 < args.Length Then
+                            i += 1
+                            PublicVars.LookupDrives = ParseLookupDrives(args(i))
+                        End If
+                    ElseIf OptionWithDelim(opt, checkOption:=PublicVars.LookupDrivesId) Then
+                        PublicVars.LookupDrives = ParseLookupDrives(opt.Substring(PublicVars.LookupDrivesId.Length + 1))
+
+                    ElseIf opt = PublicVars.LookupSecId Then
+                        If i + 1 < args.Length Then
+                            i += 1
+                            PublicVars.LookupSec = ParseOptValue(args(i))
+                        End If
+                    ElseIf OptionWithDelim(opt, checkOption:=PublicVars.LookupSecId) Then
+                        PublicVars.LookupSec = ParseOptValue(opt.Substring(PublicVars.LookupSecId.Length + 1))
+
+                    Else
+                        ok = False
                     End If
-                ElseIf OptionWithDelim(opt, checkOption:=PublicVars.LookupSecId) Then
-                    PublicVars.LookupSec = ParseOptValue(opt.Substring(PublicVars.LookupSecId.Length + 1))
+
+                    If Not ok Then
+                        ConsoleOutput.WriteLineError($"unknown option {opt.Quote}")
+                        ShowUsage()
+                        Return 1
+                    End If
                 End If
 
             End With
         Next i
-    End Sub
+
+        Return 0
+    End Function
 
     Private Function ParseOptValue(s As String) As Integer
         Dim val As Integer = 0
@@ -93,7 +110,7 @@
         End If
 
         Dim result As New List(Of Char)()
-        For Each ch As Char In raw.Trim().Trim(""""c)
+        For Each ch As Char In raw.TrimQuotes
             If Char.IsAsciiLetter(ch) Then
                 Dim upper As Char = Char.ToUpperInvariant(ch)
                 If Not result.Contains(upper) Then
@@ -111,7 +128,7 @@
             Return Array.Empty(Of String)()
         End If
 
-        Return raw.Trim().Trim(""""c).
+        Return raw.TrimQuotes.
                    Split(_patternSeparator, StringSplitOptions.RemoveEmptyEntries Or StringSplitOptions.TrimEntries)
     End Function
 
@@ -119,13 +136,13 @@
         With PublicVars
             ' Version: {Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3)}
 
-            Console.Error.WriteLine($"
-Built: { .App} {IO.File.GetLastWriteTime(Environment.ProcessPath):yyyy-MM-dd HH:mm:ss}
+            Console.Error.Write($"
+Built: {IO.File.GetLastWriteTime(Environment.ProcessPath):yyyy-MM-dd HH:mm:ss}
 Usage: { .App} <src> <dst> [options]
 
 ADMIN RIGHTS REQUIRED: {PublicVars.App} must be run as Administrator to read the source drive's MFT
 
-options
+Options:
     /{ .VssId}        Use Volume Shadow Copy Service (VSS) to read the source drive
     /{ .DryRunId}     Show what would be done, but do not actually copy or delete files
     /{ .VerifyId}     Verify copied files by comparing their contents (slower, but safer)
@@ -135,7 +152,7 @@ options
 
     /{ .IncludeId}       Include specified files only (useful for filtering), e.g. /Include ""*.txt,*.jpg""
     /{ .ExcludeId}       Exclude specified files (useful for filtering), e.g. /Exclude ""*.tmp""
-    /{ .LookupSecId}    Exclude if timestamp diff in seconds of existing files in lookup drives is smaller, e.g. /LookupSec 5
+    /{ .LookupSecId}     Exclude if timestamp diff in seconds of existing files in lookup drives is smaller, e.g. /LookupSec 5
     /{ .LookupDrivesId}  Specify drives to lookup for duplicates to skip (e.g., /LookupDrives ""cde"")
     /{ .CreateLinkId}    Create symlink only instead of file copy
 

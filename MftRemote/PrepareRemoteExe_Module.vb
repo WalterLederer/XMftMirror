@@ -96,7 +96,7 @@ Namespace MftRemote
 
             If TryResolveShareExe(host, PublicVars.App, exeFilename, localExeOnRemote) Then
                 remoteUncTempDir = Nothing
-                remoteLocalCmd = $"""{localExeOnRemote}"" /agent {PublicVars.AgentRunId}"
+                remoteLocalCmd = $"{localExeOnRemote.Quote} /agent {PublicVars.AgentRunId}"
                 PublicVars.RemoteModeAgentStatus = $"Using existing share '\\{host}\{PublicVars.App}' with agent executable '{localExeOnRemote}'."
                 Return True
             End If
@@ -119,7 +119,7 @@ Namespace MftRemote
                 Dim ret = NetApiBufferFree(adminPtr)
             End Try
 
-            remoteLocalCmd = $"""{Path.Combine(adminDir, "Temp", PublicVars.AgentRunId, exeFilename)}"" /agent {PublicVars.AgentRunId}"
+            remoteLocalCmd = $"{Path.Combine(adminDir, "Temp", PublicVars.AgentRunId, exeFilename).Quote} /agent {PublicVars.AgentRunId}"
 
             Dim srcDir As String = Path.GetDirectoryName(localExe)
             If String.IsNullOrEmpty(srcDir) Then

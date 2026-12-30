@@ -149,11 +149,11 @@
                                                  phase:=req.Phase,
                                                  sw:=req.SwElapsed,
                                                  nr:=count,
-                                                 desc:=$"entries ""{req.Key}""")
+                                                 desc:=$"entries | {req.Key.Quote}")
             Next req
 
-            Dim desc As String = If(PublicVars.UseNoParallel, "(serial tasks)", "(parallel tasks)")
-            ConsoleOutput.WriteLineTimeCount(phase:="All", sw:=swAll, nr:=0, desc:=desc)
+            Dim desc As String = If(PublicVars.UseNoParallel, "serial tasks", "parallel tasks")
+            ConsoleOutput.WriteLineTimeCount(phase:="All", sw:=swAll, nr:=_requests.Count, desc:=desc)
         End Sub
 
     End Module
