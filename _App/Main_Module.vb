@@ -32,7 +32,7 @@ Friend Module Main_Module
         End Try
 
         If PublicVars.ErrorCount > 0 Then
-            Return ExitWithOptionalPause(1)
+            Return ExitWithOptionalPause(exitCode:=exitCode)
         End If
 
         Return exitCode
