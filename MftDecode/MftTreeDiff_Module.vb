@@ -17,6 +17,7 @@ Namespace MftDecode
             CopyModified
             CopyReparse
             CopyHardlink
+            FixDstTime
             DeleteFile
             DeleteDir
             CompareContent

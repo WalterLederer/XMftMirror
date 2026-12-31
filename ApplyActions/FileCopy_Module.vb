@@ -135,19 +135,24 @@ Namespace ApplyActions
                                                                         $"CreateSymbolicLinkW failed: '{dstPath}' -> '{linkTarget}'")
                             End If
                         End If
+                    Else
+                        Dim isDstTimeFix As Boolean =
+                            PublicVars.UseDst AndAlso
+                            dstTs.HasValue AndAlso
+                            dstSize.HasValue AndAlso
+                            dstSize.Value = srcSize AndAlso
+                            Math.Abs(Math.Abs(srcLastWriteUtc.Ticks - dstTs.Value.Ticks) - TimeSpan.TicksPerHour) <= 2L * TimeSpan.TicksPerSecond
 
-                    ElseIf ConsoleOutput.WriteAction(item.Action, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
-                        If PublicVars.UseDst AndAlso
-                           dstTs.HasValue AndAlso
-                           dstSize.HasValue AndAlso
-                           dstSize.Value = srcSize AndAlso
-                           Math.Abs(Math.Abs(srcLastWriteUtc.Ticks - dstTs.Value.Ticks) - TimeSpan.TicksPerHour) <= 2L * TimeSpan.TicksPerSecond Then
-                            If dstMetaExists Then
-                                ClearBlockingAttributes(dstPath)
+                        If isDstTimeFix Then
+                            If ConsoleOutput.WriteAction(MftDecode.ETreeDeltaAction.FixDstTime, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
+                                If dstMetaExists Then
+                                    ClearBlockingAttributes(dstPath)
+                                End If
+                                File.SetLastWriteTimeUtc(dstPath, srcLastWriteUtc)
+                                File.SetAttributes(dstPath, srcAttrs)
                             End If
-                            File.SetLastWriteTimeUtc(dstPath, srcLastWriteUtc)
-                            File.SetAttributes(dstPath, srcAttrs)
-                        Else
+
+                        ElseIf ConsoleOutput.WriteAction(item.Action, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
                             EnsureParentDirectory(dstPath)
                             If dstMetaExists Then
                                 ClearBlockingAttributes(dstPath)
