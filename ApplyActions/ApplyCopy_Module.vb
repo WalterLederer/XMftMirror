@@ -9,7 +9,7 @@ Namespace ApplyActions
     ''' when multiple paths share the same source record, and optionally verifies written
     ''' bytes using SHA-256.
     ''' </summary>
-    Friend Module FileCopy_Module
+    Friend Module ApplyCopy_Module
 
         <DllImport("kernel32.dll", CharSet:=CharSet.Unicode, SetLastError:=True)>
         Private Function CreateHardLinkW(
@@ -62,7 +62,7 @@ Namespace ApplyActions
                          )
         End Sub
 
-        Private Sub EnsureParentDirectory(dstPath As String)
+        Friend Sub EnsureParentDirectory(dstPath As String)
             Dim parentDir As String = Path.GetDirectoryName(dstPath)
             If Not String.IsNullOrEmpty(parentDir) Then
                 Directory.CreateDirectory(parentDir)
@@ -75,6 +75,15 @@ Namespace ApplyActions
                                  copiedBySrcRecord As Dictionary(Of ULong, String),
                                  item As MftDecode.TreeDeltaItem_
                                  )
+
+            Dim srcIsAdb As Boolean = PublicVars.SrcEp.IsAdb
+            Dim dstIsAdb As Boolean = PublicVars.DstEp.IsAdb
+            If srcIsAdb OrElse dstIsAdb Then
+                AdbRemote.ItemFileCopyAdb(srcRoot, dstRoot, item, srcIsAdb)
+                Return
+            End If
+
+
             Dim srcPath As String = EnsureExtendedPath(Path.Combine(srcRoot, item.RelativePath))
             Dim dstPath As String = EnsureExtendedPath(Path.Combine(dstRoot, item.RelativePath))
 
@@ -137,11 +146,11 @@ Namespace ApplyActions
                         End If
                     Else
                         Dim isDstTimeFix As Boolean =
-                            PublicVars.UseDst AndAlso
-                            dstTs.HasValue AndAlso
-                            dstSize.HasValue AndAlso
-                            dstSize.Value = srcSize AndAlso
-                            Math.Abs(Math.Abs(srcLastWriteUtc.Ticks - dstTs.Value.Ticks) - TimeSpan.TicksPerHour) <= 2L * TimeSpan.TicksPerSecond
+                                PublicVars.UseDst AndAlso
+                                dstTs.HasValue AndAlso
+                                dstSize.HasValue AndAlso
+                                dstSize.Value = srcSize AndAlso
+                                Math.Abs(Math.Abs(srcLastWriteUtc.Ticks - dstTs.Value.Ticks) - TimeSpan.TicksPerHour) <= 2L * TimeSpan.TicksPerSecond
 
                         If isDstTimeFix Then
                             If ConsoleOutput.WriteAction(MftDecode.ETreeDeltaAction.FixDstTime, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then

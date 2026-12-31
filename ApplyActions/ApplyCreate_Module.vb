@@ -6,7 +6,7 @@ Namespace ApplyActions
     ''' Creates newly added empty directories on the destination tree and preserves their
     ''' UTC last-write timestamp when available.
     ''' </summary>
-    Friend Module Create_Module
+    Friend Module ApplyCreate_Module
 
         ''' <summary>
         ''' Iterates over all CreateDir delta items and creates each missing directory.
@@ -19,7 +19,7 @@ Namespace ApplyActions
 
             Dim dirsToCreate = deltas.Where(Function(d) d.Action = MftDecode.ETreeDeltaAction.CreateDir)
             ApplyForEach(
-                         Action:=MftDecode.ETreeDeltaAction.CreateDir,
+                         action:=MftDecode.ETreeDeltaAction.CreateDir,
                          items:=dirsToCreate,
                          applyAction:=Sub(item) ItemDirCreate(srcRoot, dstRoot, item)
                          )
@@ -34,6 +34,15 @@ Namespace ApplyActions
                                   dstRoot As String,
                                   item As MftDecode.TreeDeltaItem_
                                   )
+
+            If PublicVars.DstEp.IsAdb Then
+                If ConsoleOutput.WriteAction(item.Action, item.RelativePath, Nothing, Nothing, Nothing, Nothing) Then
+                    Dim dir = AdbRemote.BuildAdbPosixPath(PublicVars.DstEp.AdbPosixPath, item.RelativePath)
+                    AdbRemote.EnsureAdbRemoteParentDir(PublicVars.DstEp.AdbSerial, $"{dir}/.")
+                End If
+                Return
+            End If
+
             Dim srcPath As String = EnsureExtendedPath(Path.Combine(srcRoot, item.RelativePath))
             Dim dstPath As String = EnsureExtendedPath(Path.Combine(dstRoot, item.RelativePath))
 

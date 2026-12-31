@@ -12,28 +12,36 @@ Namespace MftRemote
         Friend Structure MirrorEndpoint_
 
             ''' <summary>True when targeting an administrative share on a remote host.</summary>
-            Public IsRemote As Boolean
+            Public Property IsUncRemote As Boolean
 
             ''' <summary>Remote host name (e.g. "hase" for \\hase\C$\__Daten), or empty when local.</summary>
-            Public ServerName As String
+            Public Property ServerName As String
 
             ''' <summary>Uppercase ASCII drive letter (A-Z) of the target NTFS volume.</summary>
-            Public DriveLetter As Char
+            Public Property DriveLetter As Char
 
             ''' <summary>Relative subfolder path without leading/trailing backslashes, or empty at volume root.</summary>
-            Public SubFolder As String
+            Public Property SubFolder As String
 
             ''' <summary>Normalized base path used for file copy and delete operations.</summary>
-            Public CopyRoot As String
+            Public Property CopyRoot As String
+
+            Public Shared ReadOnly Property AdbPrefix As String = "adb:"
+            Public Property IsAdb As Boolean
+            Public Property AdbSerial As String
+            Public Property AdbPosixPath As String
 
             ''' <summary>
             ''' Unique cache key distinguishing local volumes (\\.\C:) from remote volumes (\\hase\C$).
             ''' </summary>
             Public ReadOnly Property VolumeKey As String
                 Get
-                    If IsRemote Then
+                    If IsAdb Then
+                        Return $"{AdbPrefix}//{AdbSerial}{AdbPosixPath}"
+                    ElseIf IsUncRemote Then
                         Return $"\\{ServerName}\{DriveLetter}$"
                     End If
+
                     Return $"\\.\{DriveLetter}:"
                 End Get
             End Property
@@ -44,57 +52,40 @@ Namespace MftRemote
         ''' Validates and normalizes a raw CLI path argument into a MirrorEndpoint_.
         ''' Returns False with a descriptive errorMessage if the syntax is unsupported.
         ''' </summary>
-        Friend Function TryParseEndpoint(raw As String, ByRef endpoint As MirrorEndpoint_, ByRef errorMessage As String) As Boolean
+        Friend Function TryParseEndpoint(
+                                         rawInput As String,
+                                         ByRef endpoint As MirrorEndpoint_,
+                                         ByRef errorMessage As String
+                                         ) As Boolean
             endpoint = Nothing
             errorMessage = Nothing
 
-            If String.IsNullOrWhiteSpace(raw) Then
-                errorMessage = "Empty path argument."
-                Return False
-            End If
-
             ' Remove surrounding whitespace and optional enclosing double quotes.
-            Dim trimmed As String = raw.TrimQuotes
-            If String.IsNullOrWhiteSpace(trimmed) Then
-                errorMessage = "Empty path argument."
+            If String.IsNullOrWhiteSpace(rawInput) Then
+                errorMessage = "Endpoint path cannot be empty."
                 Return False
             End If
 
+            Dim trimmed As String = rawInput.TrimQuotes
             Dim separator As Char() = New Char() {"\"c}
 
-            ' Case 1: Administrative UNC share (\\server\X$ or \\server\X$\subfolder).
-            ' Split directly instead of calling Path.GetFullPath so the trailing "$" share token is preserved.
-            If trimmed.StartsWith("\\", StringComparison.Ordinal) Then
-                Dim parts As String() = trimmed.Substring(2).Split(separator, StringSplitOptions.RemoveEmptyEntries)
+            If TryParseAdb(rawInput, endpoint, errorMessage, trimmed) Then Return True
+            If errorMessage <> "" Then Return False
 
-                If parts.Length < 2 OrElse
-                   parts(1).Length <> 2 OrElse
-                   Not Char.IsAsciiLetter(parts(1)(0)) OrElse
-                   parts(1)(1) <> "$"c Then
-                    errorMessage = $"UNC path must be an administrative drive share (e.g. \\hase\C$\__Daten): '{trimmed}'"
-                    Return False
-                End If
+            If TryParseUnc(endpoint, errorMessage, trimmed, separator) Then Return True
+            If errorMessage <> "" Then Return False
 
-                Dim server As String = parts(0)
-                Dim drive As Char = Char.ToUpperInvariant(parts(1)(0))
-                Dim subPath As String = If(
-                                           parts.Length > 2,
-                                           String.Join("\", parts, 2, parts.Length - 2),
-                                           String.Empty)
+            If TryParseLocal(endpoint, errorMessage, trimmed) Then Return True
+            If errorMessage <> "" Then Return False
 
-                endpoint = New MirrorEndpoint_ With
-                           {
-                               .IsRemote = True,
-                               .ServerName = server,
-                               .DriveLetter = drive,
-                               .SubFolder = subPath,
-                               .CopyRoot = If(
-                                                  String.IsNullOrEmpty(subPath),
-                                                  $"\\{server}\{drive}$",
-                                                  $"\\{server}\{drive}$\{subPath}")
-                           }
-                Return True
-            End If
+            Return True
+        End Function
+
+        Private Function TryParseLocal(
+                                       ByRef endpoint As MirrorEndpoint_,
+                                       ByRef errorMessage As String,
+                                       trimmed As String
+                                       ) As Boolean
 
             ' Case 2: Local drive root ("D:", "D:\") or local folder ("C:\__Daten").
             ' Expand bare drive specs ("D:") to "D:\" so Path.GetFullPath does not treat them
@@ -128,7 +119,7 @@ Namespace MftRemote
 
             endpoint = New MirrorEndpoint_ With
                        {
-                           .IsRemote = False,
+                           .IsUncRemote = False,
                            .ServerName = String.Empty,
                            .DriveLetter = localDrive,
                            .SubFolder = localSub,
@@ -138,6 +129,95 @@ Namespace MftRemote
                                               $"{localDrive}:\{localSub}")
                        }
             Return True
+        End Function
+
+        Private Function TryParseUnc(
+                                     ByRef endpoint As MirrorEndpoint_,
+                                     ByRef errorMessage As String,
+                                     trimmed As String,
+                                     separator() As Char
+                                     ) As Boolean
+
+            ' Case 1: Administrative UNC share (\\server\X$ or \\server\X$\subfolder).
+            ' Split directly instead of calling Path.GetFullPath so the trailing "$" share token is preserved.
+            If trimmed.StartsWith("\\", StringComparison.Ordinal) Then
+                Dim parts As String() = trimmed.Substring(2).Split(separator, StringSplitOptions.RemoveEmptyEntries)
+
+                If parts.Length < 2 OrElse
+                   parts(1).Length <> 2 OrElse
+                   Not Char.IsAsciiLetter(parts(1)(0)) OrElse
+                   parts(1)(1) <> "$"c Then
+                    errorMessage = $"UNC path must be an administrative drive share (e.g. \\hase\C$\__Daten): '{trimmed}'"
+                    Return False
+                End If
+
+                Dim server As String = parts(0)
+                Dim drive As Char = Char.ToUpperInvariant(parts(1)(0))
+                Dim subPath As String = If(
+                                           parts.Length > 2,
+                                           String.Join("\", parts, 2, parts.Length - 2),
+                                           String.Empty)
+
+                endpoint = New MirrorEndpoint_ With
+                           {
+                               .IsUncRemote = True,
+                               .ServerName = server,
+                               .DriveLetter = drive,
+                               .SubFolder = subPath,
+                               .CopyRoot = If(
+                                                  String.IsNullOrEmpty(subPath),
+                                                  $"\\{server}\{drive}$",
+                                                  $"\\{server}\{drive}$\{subPath}")
+                           }
+                Return True
+            End If
+
+            Return False
+        End Function
+
+        Private Function TryParseAdb(
+                                     rawInput As String,
+                                     ByRef endpoint As MirrorEndpoint_,
+                                     ByRef errorMessage As String,
+                                     trimmed As String
+                                     ) As Boolean
+
+            ' • adb:///sdcard/DCIM/Camera: Drei Slashes ergeben serial = "" (einziges verbundenes Gerät) und posixPath = "/sdcard/DCIM/Camera".
+            ' • adb://emulator-5554/storage/emulated/0/Books: Zwei Slashes ergeben serial = "emulator-5554" und posixPath = "/storage/emulated/0/Books".
+            ' • Eindeutiger VolumeKey: Falls VolumeKey eine berechnete Property auf MirrorEndpoint_ ist, gib bei IsAdb = True einfach
+            ' $"adb://{AdbSerial}{AdbPosixPath}" zurück – dann kollidieren weder zwei verschiedene Android-Geräte noch zwei verschiedene
+            ' Ordner auf demselben Gerät im _byVolume-Dictionary von MftBatchReader_Module.
+            '
+            If trimmed.StartsWith(MirrorEndpoint_.AdbPrefix, StringComparison.OrdinalIgnoreCase) Then
+                ' Supported forms:
+                '   adb:///sdcard/DCIM/Camera              (empty serial = default device)
+                '   adb://emulator-5554/storage/emulated/0/Books
+                Dim rest As String = trimmed.Substring(MirrorEndpoint_.AdbPrefix.Length).Replace("\"c, "/"c)
+                Dim slashIdx As Integer = rest.IndexOf("/"c)
+                If slashIdx < 0 Then
+                    errorMessage = $"Invalid ADB endpoint '{rawInput}'. Expected 'adb://[serial]/path'."
+                    Return False
+                End If
+
+                Dim serial = rest.Substring(0, slashIdx).Trim()
+                Dim cleanRel = rest.Substring(slashIdx + 1).Trim("/"c)
+                Dim posixPath = "/" & cleanRel
+
+                endpoint = New MirrorEndpoint_ With
+                           {
+                               .IsUncRemote = False,
+                               .IsAdb = True,
+                               .AdbSerial = serial,
+                               .AdbPosixPath = posixPath,
+                               .ServerName = serial,
+                               .DriveLetter = ControlChars.NullChar,
+                               .SubFolder = cleanRel.Replace("/"c, "\"c),
+                               .CopyRoot = posixPath
+                           }
+                Return True
+            End If
+
+            Return False
         End Function
 
     End Module

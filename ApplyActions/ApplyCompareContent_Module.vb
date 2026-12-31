@@ -6,7 +6,7 @@ Namespace ApplyActions
     ''' Compares source and destination file content for delta items marked as CompareContent.
     ''' </summary>
     '''
-    Friend Module CompareContent_Module
+    Friend Module ApplyCompareContent_Module
 
         Private _checkedFiles As Long = 0L
         Private _totalBytesCompared As Long = 0L

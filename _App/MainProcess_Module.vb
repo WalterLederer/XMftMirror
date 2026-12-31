@@ -63,12 +63,12 @@ Friend Module MainProcess_Module
             End If
 
 
-            If PublicVars.SrcEp.IsRemote Then
+            If PublicVars.SrcEp.IsUncRemote Then
                 Dim s = $"Source is remote:"
                 ConsoleOutput.WritelnInfo($"{s.PadLeft(PublicVars.Tab1TimingOutput)} \\{PublicVars.SrcEp.ServerName}\{PublicVars.SrcEp.DriveLetter}$ " &
                                           $"{NameOf(PublicVars.AgentRunId)}:{PublicVars.AgentRunId}")
             End If
-            If PublicVars.DstEp.IsRemote Then
+            If PublicVars.DstEp.IsUncRemote Then
                 Dim s = $"Destination is remote:"
                 ConsoleOutput.WritelnInfo($"{s.PadLeft(PublicVars.Tab1TimingOutput)} \\{PublicVars.DstEp.ServerName}\{PublicVars.DstEp.DriveLetter}$  " &
                                           $"{NameOf(PublicVars.AgentRunId)}:{PublicVars.AgentRunId}")
@@ -107,7 +107,7 @@ Friend Module MainProcess_Module
                 Dim cUpper = Char.ToUpperInvariant(driveChar)
                 Dim lookupEp As New MftRemote.MirrorEndpoint_ With
                     {
-                        .IsRemote = False,
+                        .IsUncRemote = False,
                         .ServerName = String.Empty,
                         .DriveLetter = cUpper,
                         .SubFolder = String.Empty,

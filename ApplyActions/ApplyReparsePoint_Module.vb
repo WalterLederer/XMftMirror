@@ -9,7 +9,7 @@ Namespace ApplyActions
     ''' Copies NTFS junctions and file/directory symbolic links by cloning their raw
     ''' REPARSE_DATA_BUFFER without resolving or descending into link targets.
     ''' </summary>
-    Public Module ReparsePointCopier_Module
+    Public Module ApplyReparsePoint_Module
 
         Private Const GENERIC_READ As UInteger = &H80000000UI
         Private Const GENERIC_WRITE As UInteger = &H40000000UI

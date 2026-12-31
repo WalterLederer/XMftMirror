@@ -119,12 +119,12 @@ Friend Module Main_Module
 
             ' Verify local source directories immediately; remote UNC shares are validated
             ' when the transient agent opens the volume or snapshot.
-            If Not .SrcEp.IsRemote AndAlso Not IO.Directory.Exists(.SrcEp.CopyRoot) Then
+            If Not .SrcEp.IsUncRemote AndAlso Not IO.Directory.Exists(.SrcEp.CopyRoot) Then
                 Console.Error.WriteLine($"Source directory { .SrcEp.CopyRoot.Quote} does not exist.")
                 Return 1
             End If
 
-            If .SrcEp.IsRemote AndAlso .DstEp.IsRemote Then
+            If (.SrcEp.IsUncRemote OrElse .SrcEp.IsAdb) AndAlso (.DstEp.IsUncRemote OrElse .DstEp.IsAdb) Then
                 Console.Error.WriteLine($"Source and Destination cannot be both remote")
                 Return 1
             End If

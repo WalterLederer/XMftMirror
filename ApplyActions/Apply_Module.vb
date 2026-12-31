@@ -7,7 +7,7 @@ Namespace ApplyActions
     ''' Coordinates ordered execution of delta actions (deletes before directory creation,
     ''' file copies/hardlinks, and reparse points) and provides extended-path helpers.
     ''' </summary>
-    Friend Module ApplyDeltas_Module
+    Friend Module Apply_Module
 
         ''' <summary>
         ''' Executes all delta operations in dependency-safe order. Skips creating the root
@@ -23,7 +23,7 @@ Namespace ApplyActions
             If PublicVars.UseCompareContent Then
                 ApplyContentCompare(srcRoot, dstRoot, deltas)
             Else
-                If Not PublicVars.UseDryRun AndAlso deltas.Count > 0 Then
+                If Not PublicVars.UseDryRun AndAlso deltas.Count > 0 AndAlso Not PublicVars.DstEp.IsAdb Then
                     Directory.CreateDirectory(EnsureExtendedPath(dstRoot))
                 End If
 

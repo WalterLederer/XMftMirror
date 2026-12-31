@@ -149,14 +149,14 @@ Namespace MftDecode
                 Dim driveItems = entry.Req.Items
                 Dim excludedRoots As New HashSet(Of ULong)()
 
-                If Not srcEp.IsRemote AndAlso Char.ToUpperInvariant(srcEp.DriveLetter) = dUpper Then
+                If Not srcEp.IsUncRemote AndAlso Char.ToUpperInvariant(srcEp.DriveLetter) = dUpper Then
                     Dim srcExcludedId As ULong = ResolveFolderId(driveItems, srcEp.SubFolder)
                     If srcExcludedId <> 0UL Then
                         excludedRoots.Add(srcExcludedId)
                     End If
                 End If
 
-                If Not dstEp.IsRemote AndAlso Char.ToUpperInvariant(dstEp.DriveLetter) = dUpper Then
+                If Not dstEp.IsUncRemote AndAlso Char.ToUpperInvariant(dstEp.DriveLetter) = dUpper Then
                     Dim dstExcludedId As ULong = ResolveFolderId(driveItems, dstEp.SubFolder)
                     If dstExcludedId <> 0UL Then
                         excludedRoots.Add(dstExcludedId)

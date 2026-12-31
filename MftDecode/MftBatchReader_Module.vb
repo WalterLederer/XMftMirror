@@ -1,4 +1,6 @@
-﻿Namespace MftDecode
+﻿Imports XMftMirror.AdbRemote
+
+Namespace MftDecode
 
     ''' <summary>
     ''' Collects local, remote, VSS, and lookup-drive scan requests and executes them
@@ -154,7 +156,14 @@
             onProgress.Invoke(0L, 0L)
 
             Try
-                If req.Endpoint.IsRemote Then
+                If req.Endpoint.IsAdb Then
+                    items = AdbTreeReader_Module.ReadAdbTree(
+                                                             serial:=req.Endpoint.AdbSerial,
+                                                             remotePosixRoot:=req.Endpoint.AdbPosixPath,
+                                                             subFolder:=req.Endpoint.SubFolder,
+                                                             onProgress:=onProgress)
+
+                ElseIf req.Endpoint.IsUncRemote Then
                     session = MftRemote.OpenTransientSession(req.Endpoint.ServerName,
                                                              req.Endpoint.DriveLetter,
                                                              req.Endpoint.SubFolder,
