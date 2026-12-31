@@ -58,6 +58,7 @@ options
     /LookupSec    Exclude if timestamp diff in seconds of existing files in lookup drives is smaller, e.g. /LookupSec 5
     /LookupDrives  Specify drives to lookup for duplicates to skip (e.g., /LookupDrives ""cde"")
     /CreateLink    Create symlink only instead of file copy
+    /Dst           Check for DST (summertime) and fix 1h diffs instead of recopying files
 
     /agent <id>    INTERNAL USE ONLY: Use remote agent to read the source drive, e.g. \\hase\C$\__Daten M:\__Daten 
 ```

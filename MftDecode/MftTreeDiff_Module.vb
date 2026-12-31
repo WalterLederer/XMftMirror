@@ -34,10 +34,9 @@ Namespace MftDecode
         End Structure
 
         Private Const NTFS_ROOT_FRN As ULong = 5UL
-        Private Const _twoSecondsTicks As Long = 2L * TimeSpan.TicksPerSecond
         Private ReadOnly _separator As Char() = New Char() {"\"c, "/"c}
 
-        Private Structure TreeNodeRef_
+        Friend Structure TreeNodeRef_
             Public RecordIndex As ULong
             Public Name As String
             Public IsReparsePoint As Boolean
@@ -176,259 +175,14 @@ Namespace MftDecode
             Return map
         End Function
 
-        Private Sub CompareDirectoryPair(
-                                         srcDirId As ULong,
-                                         dstDirId As ULong,
-                                         srcItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
-                                         dstItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
-                                         srcChildren As Dictionary(Of ULong, List(Of TreeNodeRef_)),
-                                         dstChildren As Dictionary(Of ULong, List(Of TreeNodeRef_)),
-                                         copyReparsePoints As Boolean,
-                                         pathSegments As List(Of String),
-                                         deltas As List(Of TreeDeltaItem_),
-                                         ByRef existingBySrcRecord As Dictionary(Of ULong, String),
-                                         includeUnchangedForCompare As Boolean
-                                         )
-
-            Dim srcList As List(Of TreeNodeRef_) = Nothing
-            srcChildren.TryGetValue(srcDirId, srcList)
-
-            Dim dstList As List(Of TreeNodeRef_) = Nothing
-            dstChildren.TryGetValue(dstDirId, dstList)
-
-            Dim dstByName As Dictionary(Of String, TreeNodeRef_) = Nothing
-            If dstList IsNot Nothing AndAlso dstList.Count > 0 Then
-                dstByName = New Dictionary(Of String, TreeNodeRef_)(
-                                                                    dstList.Count,
-                                                                    StringComparer.OrdinalIgnoreCase)
-                For Each dstNode As TreeNodeRef_ In dstList
-                    dstByName(dstNode.Name) = dstNode
-                Next dstNode
-            End If
-
-            If srcList IsNot Nothing Then
-                For Each srcNode As TreeNodeRef_ In srcList
-                    Dim srcItem As LinearMftParser_Module.MftItem_ = srcItems(srcNode.RecordIndex)
-                    Dim dstNode As TreeNodeRef_ = Nothing
-                    Dim existsInDst As Boolean =
-                        dstByName IsNot Nothing AndAlso dstByName.TryGetValue(srcNode.Name, dstNode)
-
-                    If existsInDst Then
-                        dstByName.Remove(srcNode.Name)
-                    End If
-
-                    pathSegments.Add(srcNode.Name)
-
-                    If srcNode.IsReparsePoint Then
-                        If copyReparsePoints Then
-                            ' Leave existing destination reparse points intact instead of recreating them.
-                            If existsInDst AndAlso dstNode.IsReparsePoint Then
-                                pathSegments.RemoveAt(pathSegments.Count - 1)
-                                Continue For
-                            End If
-
-                            If existsInDst Then
-                                Dim dstItem As LinearMftParser_Module.MftItem_ = dstItems(dstNode.RecordIndex)
-                                deltas.Add(New TreeDeltaItem_ With
-                                           {
-                                               .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),
-                                               .RelativePath = JoinPathSegments(pathSegments),
-                                               .DstRecordIndex = dstNode.RecordIndex,
-                                               .IsDirectory = dstItem.IsDirectory,
-                                               .LastWriteUtcTicks = dstItem.LastWriteUtcTicks
-                                           })
-                            End If
-
-                            deltas.Add(New TreeDeltaItem_ With
-                                       {
-                                           .Action = ETreeDeltaAction.CopyReparse,
-                                           .RelativePath = JoinPathSegments(pathSegments),
-                                           .SrcRecordIndex = srcNode.RecordIndex,
-                                           .IsDirectory = srcItem.IsDirectory,
-                                           .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
-                                       })
-                        End If
-                        pathSegments.RemoveAt(pathSegments.Count - 1)
-                        Continue For
-                    End If
-
-                    If srcItem.IsDirectory Then                                                    ' directory ----------------
-                        Dim dstIsNormalDir As Boolean =
-                        existsInDst AndAlso
-                        Not dstNode.IsReparsePoint AndAlso
-                        dstItems(dstNode.RecordIndex).IsDirectory
-                        If dstIsNormalDir Then
-                            CompareDirectoryPair(
-                                                 srcNode.RecordIndex,
-                                                 dstNode.RecordIndex,
-                                                 srcItems,
-                                                 dstItems,
-                                                 srcChildren,
-                                                 dstChildren,
-                                                 copyReparsePoints,
-                                                 pathSegments,
-                                                 deltas,
-                                                 existingBySrcRecord,
-                                                 includeUnchangedForCompare:=includeUnchangedForCompare)
-                        Else
-                            If existsInDst Then
-                                Dim dstItem As LinearMftParser_Module.MftItem_ = dstItems(dstNode.RecordIndex)
-                                deltas.Add(New TreeDeltaItem_ With
-                                           {
-                                               .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),
-                                               .RelativePath = JoinPathSegments(pathSegments),
-                                               .DstRecordIndex = dstNode.RecordIndex,
-                                               .IsDirectory = dstItem.IsDirectory,
-                                               .LastWriteUtcTicks = dstItem.LastWriteUtcTicks
-                                           })
-                            End If
-                            EmitEntireSubtreeAsNew(
-                                                   srcNode.RecordIndex,
-                                                   srcItems,
-                                                   srcChildren,
-                                                   copyReparsePoints,
-                                                   pathSegments,
-                                                   deltas)
-                        End If
-
-                    Else                                                                           ' file ----------------
-                        Dim isMultiLink As Boolean = srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1
-
-                        If Not MatchesFileFilters(srcNode.Name) Then                               ' file filters
-                            pathSegments.RemoveAt(pathSegments.Count - 1)
-                            Continue For
-                        End If
-
-                        If Not existsInDst Then                                                    ' DOES NOT exist in dst
-                            deltas.Add(New TreeDeltaItem_ With
-                                       {
-                                           .Action = ETreeDeltaAction.CopyNew,
-                                           .RelativePath = JoinPathSegments(pathSegments),
-                                           .SrcRecordIndex = srcNode.RecordIndex,
-                                           .Size = srcItem.Size,
-                                           .IsHardLink = isMultiLink,
-                                           .IsDirectory = srcItem.IsDirectory,
-                                           .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
-                                       })
-
-                        Else                                                                       ' DOES exist in dst
-                            Dim dstItem As LinearMftParser_Module.MftItem_ = dstItems(dstNode.RecordIndex)
-                            If dstItem.IsDirectory OrElse dstNode.IsReparsePoint Then
-                                deltas.Add(New TreeDeltaItem_ With
-                                           {
-                                               .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),
-                                               .RelativePath = JoinPathSegments(pathSegments),
-                                               .DstRecordIndex = dstNode.RecordIndex,
-                                               .IsDirectory = dstItem.IsDirectory,
-                                               .LastWriteUtcTicks = dstItem.LastWriteUtcTicks
-                                           })
-                                deltas.Add(New TreeDeltaItem_ With
-                                           {
-                                               .Action = ETreeDeltaAction.CopyNew,
-                                               .RelativePath = JoinPathSegments(pathSegments),
-                                               .SrcRecordIndex = srcNode.RecordIndex,
-                                               .Size = srcItem.Size,
-                                               .IsHardLink = isMultiLink,
-                                               .IsDirectory = srcItem.IsDirectory,
-                                               .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
-                                           })
-
-                            ElseIf srcItem.Size <> dstItem.Size OrElse
-                                    Math.Abs(srcItem.LastWriteUtcTicks - dstItem.LastWriteUtcTicks) > _twoSecondsTicks Then
-                                deltas.Add(New TreeDeltaItem_ With
-                                           {
-                                               .Action = ETreeDeltaAction.CopyModified,
-                                               .RelativePath = JoinPathSegments(pathSegments),
-                                               .SrcRecordIndex = srcNode.RecordIndex,
-                                               .DstRecordIndex = dstNode.RecordIndex,
-                                               .Size = srcItem.Size,
-                                               .IsHardLink = isMultiLink,
-                                               .IsDirectory = srcItem.IsDirectory,
-                                               .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
-                                           })
-
-                            Else
-                                If PublicVars.UseCreateLink AndAlso dstNode.IsReparsePoint AndAlso Not dstItem.IsDirectory Then
-                                    ' Statt den vorhandenen Ziel-Symlink blind zu überspringen, reichst du ihn im /symlink-Modus direkt
-                                    ' als CopyNew weiter (ohne vorheriges DeleteFile,
-                                    ' damit ItemFileCopy erst das Ziel prüfen und bei identischem Ziel gar nichts anfassen muss):
-                                    deltas.Add(New TreeDeltaItem_ With
-                                               {
-                                                   .Action = ETreeDeltaAction.CopyNew,
-                                                   .RelativePath = JoinPathSegments(pathSegments),
-                                                   .SrcRecordIndex = srcNode.RecordIndex,
-                                                   .DstRecordIndex = dstNode.RecordIndex,
-                                                   .Size = srcItem.Size,
-                                                   .IsDirectory = False,
-                                                   .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
-                                               })
-                                    pathSegments.RemoveAt(pathSegments.Count - 1)
-                                    Continue For
-                                End If
-
-                                If isMultiLink AndAlso
-                                    existingBySrcRecord IsNot Nothing AndAlso
-                                    Not existingBySrcRecord.ContainsKey(srcNode.RecordIndex) Then
-                                    ' Record one up-to-date destination path per multi-link source record
-                                    ' so new hardlinks can link directly against it without re-copying.
-                                    existingBySrcRecord(srcNode.RecordIndex) = JoinPathSegments(pathSegments)
-                                End If
-
-                                If includeUnchangedForCompare Then
-                                    deltas.Add(New TreeDeltaItem_ With
-                                               {
-                                                   .Action = ETreeDeltaAction.CompareContent,
-                                                   .RelativePath = JoinPathSegments(pathSegments),
-                                                   .SrcRecordIndex = srcNode.RecordIndex,
-                                                   .DstRecordIndex = dstNode.RecordIndex,
-                                                   .Size = srcItem.Size,
-                                                   .IsHardLink = isMultiLink,
-                                                   .IsDirectory = srcItem.IsDirectory,
-                                                   .LastWriteUtcTicks = srcItem.LastWriteUtcTicks
-                                               })
-                                End If
-
-                            End If
-                        End If
-                    End If
-                    pathSegments.RemoveAt(pathSegments.Count - 1)
-                Next srcNode
-            End If
-
-            ' Remaining entries in dstByName no longer exist in the source directory.
-            If dstByName IsNot Nothing Then
-                For Each leftover As TreeNodeRef_ In dstByName.Values
-                    Dim dstItem As LinearMftParser_Module.MftItem_ = dstItems(leftover.RecordIndex)
-                    If Not dstItem.IsDirectory AndAlso Not MatchesFileFilters(leftover.Name) Then
-                        Continue For
-                    End If
-
-                    pathSegments.Add(leftover.Name)
-                    deltas.Add(New TreeDeltaItem_ With
-                               {
-                                   .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),
-                                   .RelativePath = JoinPathSegments(pathSegments),
-                                   .DstRecordIndex = leftover.RecordIndex,
-                                   .IsDirectory = dstItem.IsDirectory,
-                                   .LastWriteUtcTicks = dstItem.LastWriteUtcTicks
-                               })
-                    pathSegments.RemoveAt(pathSegments.Count - 1)
-                Next leftover
-            End If
-        End Sub
-
-        Private Function JoinPathSegments(pathSegments As List(Of String)) As String
-            Return String.Join("\", pathSegments)
-        End Function
-
-        Private Sub EmitEntireSubtreeAsNew(
-                                           srcDirId As ULong,
-                                           srcItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
-                                           srcChildren As Dictionary(Of ULong, List(Of TreeNodeRef_)),
-                                           copyReparsePoints As Boolean,
-                                           pathSegments As List(Of String),
-                                           deltas As List(Of TreeDeltaItem_)
-                                           )
+        Friend Sub EmitEntireSubtreeAsNew(
+                                          srcDirId As ULong,
+                                          srcItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
+                                          srcChildren As Dictionary(Of ULong, List(Of TreeNodeRef_)),
+                                          copyReparsePoints As Boolean,
+                                          pathSegments As List(Of String),
+                                          deltas As List(Of TreeDeltaItem_)
+                                          )
             Dim children As List(Of TreeNodeRef_) = Nothing
             If Not srcChildren.TryGetValue(srcDirId, children) OrElse children.Count = 0 Then
                 If pathSegments.Count > 0 Then
@@ -498,7 +252,7 @@ Namespace MftDecode
             Return False
         End Function
 
-        Private Function MatchesFileFilters(fileName As String) As Boolean
+        Friend Function MatchesFileFilters(fileName As String) As Boolean
             With PublicVars
                 If .IncludePatterns IsNot Nothing AndAlso .IncludePatterns.Length > 0 Then
                     If Not MatchesAnyPattern(fileName, .IncludePatterns) Then

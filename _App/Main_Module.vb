@@ -23,7 +23,7 @@ Friend Module Main_Module
             Dim savedColor As ConsoleColor = Console.ForegroundColor
             Try
                 Console.ForegroundColor = ConsoleColor.Red
-                ConsoleOutput.WriteLineError($"Fatal error: {ex.Message}")
+                ConsoleOutput.WritelnError($"Fatal error: {ex.Message}")
                 PublicVars.ErrorCount += 1
             Finally
                 Console.ForegroundColor = savedColor
@@ -84,7 +84,7 @@ Friend Module Main_Module
             End If
 
             Dim optVss = $"{If(.UseVSS, $" /{ .VssId}", String.Empty)}"
-            ConsoleOutput.WriteLineInfo($"{ .App.PadLeft(PublicVars.Tab1TimingOutput)} { .SrcEp.CopyRoot.Quote} { .DstEp.CopyRoot.Quote} {optVss}")
+            ConsoleOutput.WritelnInfo($"{ .App.PadLeft(PublicVars.Tab1TimingOutput)} { .SrcEp.CopyRoot.Quote} { .DstEp.CopyRoot.Quote} {optVss}")
         End With
 
         Return 0
@@ -100,8 +100,8 @@ Friend Module Main_Module
                 Not Console.IsInputRedirected Then
 
             ConsoleOutput.RestoreCursorVisible()
-            ConsoleOutput.WriteLineError($"{PublicVars.ErrorCount} error(s) occurred.")
-            ConsoleOutput.WriteLineError($"Press Enter to exit...")
+            ConsoleOutput.WritelnError($"{PublicVars.ErrorCount} error(s) occurred.")
+            ConsoleOutput.WritelnError($"Press Enter to exit...")
             Try
                 While Console.ReadKey(intercept:=True).Key <> ConsoleKey.Enter
                 End While

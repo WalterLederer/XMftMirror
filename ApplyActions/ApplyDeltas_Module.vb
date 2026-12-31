@@ -23,23 +23,23 @@ Namespace ApplyActions
             If PublicVars.UseCompareContent Then
                 ApplyContentCompare(srcRoot, dstRoot, deltas)
             Else
-                If Not PublicVars.UseDryRun Then
+                If Not PublicVars.UseDryRun AndAlso deltas.Count > 0 Then
                     Directory.CreateDirectory(EnsureExtendedPath(dstRoot))
                 End If
 
-                ' 1. Delete obsolete files before directories to resolve file/folder type replacements cleanly.
+                ' Delete obsolete files before directories to resolve file/folder type replacements cleanly.
                 ApplyFileDelete(dstRoot, deltas)
 
-                ' 2. Delete obsolete directories deepest-first.
+                ' Delete obsolete directories deepest-first.
                 ApplyDirectoryDelete(dstRoot, deltas)
 
-                ' 3. Create newly added empty directories.
+                ' Create newly added empty directories.
                 ApplyDirectoryCreate(srcRoot, dstRoot, deltas)
 
-                ' 4. Copy (and optionally verify) new or modified files, recreating NTFS hardlinks.
+                ' Copy (and optionally verify) new or modified files, recreating NTFS hardlinks.
                 ApplyFileCopy(srcRoot, dstRoot, deltas, unchangedBySrcRecord)
 
-                ' 5. Recreate NTFS junctions and symbolic links without following their targets.
+                ' Recreate NTFS junctions and symbolic links without following their targets.
                 ApplyReparsePointCopy(srcRoot, dstRoot, deltas)
             End If
         End Sub

@@ -31,6 +31,8 @@
                         .UseNoMft = True
                     Case .CreateLinkId
                         .UseCreateLink = True
+                    Case .DstId
+                        .UseDst = True
                     Case Else
                         ok = False
                 End Select
@@ -76,7 +78,7 @@
                     End If
 
                     If Not ok Then
-                        ConsoleOutput.WriteLineError($"unknown option {opt.Quote}")
+                        ConsoleOutput.WritelnError($"unknown option {opt.Quote}")
                         ShowUsage()
                         Return 1
                     End If
@@ -155,6 +157,7 @@ Options:
     /{ .LookupSecId}     Exclude if timestamp diff in seconds of existing files in lookup drives is smaller, e.g. /LookupSec 5
     /{ .LookupDrivesId}  Specify drives to lookup for duplicates to skip (e.g., /LookupDrives ""cde"")
     /{ .CreateLinkId}    Create symlink only instead of file copy
+    /{ .DstId}           check for DST (summertime) and fix 1h diffs instead of recopying files
 
     /{ .AgentId} <id>    INTERNAL USE ONLY: Service/agent mode for remote MFT scanning
 

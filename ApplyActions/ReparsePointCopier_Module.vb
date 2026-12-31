@@ -106,7 +106,7 @@ Namespace ApplyActions
                     CopyReparsePoint(srcPath, dstPath, isDir:=item.IsDirectory)
                 End If
             Catch ex As Exception
-                ConsoleOutput.WriteErrorEx(item.Action, item.RelativePath, ex)
+                ConsoleOutput.WriteErrorException(item.Action, item.RelativePath, ex)
             End Try
         End Sub
 

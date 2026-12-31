@@ -93,8 +93,8 @@
                                    label As String,
                                    doneBytes As Long,
                                    totalBytes As Long,
-                                   totalSw As Stopwatch,
-                                   phaseSw As Stopwatch,
+                                   swTotal As Stopwatch,
+                                   swPhase As Stopwatch,
                                    ByRef lastUpdateMs As Long,
                                    ByRef progressShown As Boolean,
                                    ByRef lastLineLength As Integer,
@@ -102,7 +102,7 @@
                                    captureRowOnFirstDraw As Boolean
                                    )
 
-            Dim elapsedMs As Long = totalSw.ElapsedMilliseconds
+            Dim elapsedMs As Long = swTotal.ElapsedMilliseconds
 
             If Console.IsOutputRedirected Then
                 Return
@@ -132,7 +132,7 @@
             Dim filled As Integer = CInt(Math.Round(ratio * barWidth))
             Dim bar As String = New String("█"c, filled) & New String("░"c, barWidth - filled)
 
-            Dim phaseSec As Double = phaseSw.Elapsed.TotalSeconds
+            Dim phaseSec As Double = swPhase.Elapsed.TotalSeconds
             Dim bytesPerSec As Double = If(phaseSec > 0.0R, CDbl(doneBytes) / phaseSec, 0.0R)
             Dim mbPerSec As Double = bytesPerSec / (1024.0R * 1024.0R)
 
@@ -147,9 +147,9 @@
                 etaText = "00:00"
             End If
 
-            Dim prefix As String = $"[{phase,-6}] [{bar}] {percent,5:F1}% | {mbPerSec,6:F1} MB/s | ETA {etaText}    | "
+            Dim prefix As String = $"[{phase,-16}] [{bar}] {percent,5:F1}% | {mbPerSec,6:F1} MB/s | ETA {etaText}    | "
 
-            SyncLock _progressLock
+            SyncLock _progressLock                                                                 ' for progressShown
                 If Not progressShown Then
                     progressShown = True
                     Try
@@ -173,7 +173,7 @@
                 End Try
 
                 Dim maxLabelLen As Integer = Math.Max(8, maxWidth - prefix.Length)
-                Dim text As String = prefix & ShortenLeft(label, maxLabelLen)
+                Dim text = prefix & ShortenLeft(label, maxLabelLen)
                 If text.Length > maxWidth Then
                     text = text.Substring(0, maxWidth)
                 End If
@@ -197,6 +197,7 @@
                         Console.SetCursorPosition(0, targetRow)
                         WriteColored(padded, PublicVars.StatusColor())
                         Console.SetCursorPosition(savedLeft, Math.Min(savedTop, Console.BufferHeight - 1))
+
                         Return
                     Catch
                     End Try

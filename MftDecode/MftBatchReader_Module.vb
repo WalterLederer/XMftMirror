@@ -10,6 +10,17 @@
         Private ReadOnly _requests As New List(Of MftReadRequest_)()
         Private ReadOnly _byVolume As New Dictionary(Of String, MftReadRequest_)(StringComparer.OrdinalIgnoreCase)
 
+        Private Function MftReadId() As String
+            Dim s = ""
+            If PublicVars.UseNoMft Then
+            Else
+                s &= " MFT"
+            End If
+            s &= " Read"
+
+            Return s
+        End Function
+
         ''' <summary>
         ''' Describes a single scan request (local volume, VSS snapshot, remote agent, or /noMft tree).
         ''' </summary>
@@ -33,6 +44,10 @@
             End Sub
 
         End Class
+
+        Friend Function DisplayRootPath(req As MftReadRequest_) As String
+            Return $"{req.Key.Quote}, {req.Endpoint.CopyRoot.Quote}"
+        End Function
 
         ''' <summary>
         ''' Adds an endpoint to the batch scan list unless its VolumeKey is already queued,
@@ -67,8 +82,7 @@
         End Function
 
         ''' <summary>
-        ''' Executes all queued scan requests via ReadEndpointWithProgress, reserving one
-        ''' console row per active task and printing timing summaries afterward.
+        ''' Executes all queued scan requests, reserving one console row per active task and printing timing summaries afterward.
         ''' </summary>
         Friend Sub ExecuteMftReads()
             If _requests.Count = 0 Then
@@ -106,24 +120,71 @@
             ShowMftDecodeTiming(swAll)
         End Sub
 
-        Private Sub ExecuteSingleRequest(req As MftReadRequest_, rowIndex As Integer)
+        Private Sub ExecuteSingleRequest(
+                                         req As MftReadRequest_,
+                                         rowIndex As Integer
+                                         )
+
             Dim session As MftRemote.RemoteScanSession_ = Nothing
-            Dim localSnap As VolumeShadowCopyService.VssSnapshotScope_ = Nothing
-            Dim items As Dictionary(Of ULong, LinearMftParser_Module.MftItem_) = Nothing
+            Dim localSnapshot As VolumeShadowCopyService.VssSnapshotScope_ = Nothing
+            Dim items As Dictionary(Of ULong, MftItem_) = Nothing
+            Dim lastMs As Long = 0L
+            Dim shown As Boolean = False
+            Dim lineLen As Integer = 0
 
-            ReadEndpointWithProgress(
-                                     phase:=req.Phase,
-                                     endpoint:=req.Endpoint,
-                                     rowIndex:=rowIndex,
-                                     session:=session,
-                                     localSnapshot:=localSnap,
-                                     items:=items,
-                                     sw:=req.SwElapsed,
-                                     useVss:=req.UseVss)
+            req.SwElapsed.Restart()
 
-            req.Session = session
-            req.LocalSnapshot = localSnap
-            req.Items = items
+            Dim onProgress As Action(Of Long, Long) =
+                Sub(doneBytes As Long, totalBytes As Long)
+                    ConsoleOutput.UpdateProgressAtRow(
+                        phase:=$"{req.Phase}{MftReadId()}",
+                        label:=DisplayRootPath(req),
+                        doneBytes,
+                        totalBytes,
+                        swTotal:=req.SwElapsed,
+                        swPhase:=req.SwElapsed,
+                        lastMs,
+                        shown,
+                        lineLen,
+                        rowIndex
+                        )
+                End Sub
+
+            ' Render an initial 0% line immediately so remote service startup does not leave a blank row.
+            onProgress.Invoke(0L, 0L)
+
+            Try
+                If req.Endpoint.IsRemote Then
+                    session = MftRemote.OpenTransientSession(req.Endpoint.ServerName,
+                                                             req.Endpoint.DriveLetter,
+                                                             req.Endpoint.SubFolder,
+                                                             useVss:=req.UseVss,
+                                                             onProgress:=onProgress)
+                    items = session.Items
+
+                ElseIf req.UseVss Then
+                    localSnapshot = VolumeShadowCopyService.VssSnapshotScope_.Create(req.Endpoint.DriveLetter)
+                    If PublicVars.UseNoMft Then
+                        items = ReadDirectoryTree(localSnapshot.GetSnapshotPath(req.Endpoint.SubFolder),
+                                                  req.Endpoint.SubFolder)
+                    Else
+                        items = ReadMft(localSnapshot.DeviceObject, onProgress:=onProgress)
+                    End If
+
+                ElseIf PublicVars.UseNoMft Then
+                    items = ReadDirectoryTree(req.Endpoint.CopyRoot,
+                                              req.Endpoint.SubFolder)
+                Else
+                    items = ReadMft(req.Endpoint.DriveLetter.ToString(), onProgress:=onProgress)
+                End If
+
+            Finally
+                req.SwElapsed.Stop()
+
+                req.Session = session
+                req.LocalSnapshot = localSnapshot
+                req.Items = items
+            End Try
         End Sub
 
         ''' <summary>
@@ -144,16 +205,16 @@
 
         Private Sub ShowMftDecodeTiming(swAll As Stopwatch)
             For Each req As MftReadRequest_ In _requests
-                Dim count As Integer = If(req.Items IsNot Nothing, req.Items.Count, 0)
-                ConsoleOutput.WriteLineTimeCount(
-                                                 phase:=req.Phase,
-                                                 sw:=req.SwElapsed,
-                                                 nr:=count,
-                                                 desc:=$"entries | {req.Key.Quote}, {req.Endpoint.CopyRoot.Quote}")
+                Dim count = If(req.Items IsNot Nothing, req.Items.Count, 0)
+                ConsoleOutput.WritelnTimeAndCount(
+                                                  phase:=$"{req.Phase}{MftReadId()}",
+                                                  sw:=req.SwElapsed,
+                                                  nr:=count,
+                                                  desc:=$"entries | {DisplayRootPath(req)}")
             Next req
 
             Dim desc As String = If(PublicVars.UseNoParallel, "serial tasks", "parallel tasks")
-            ConsoleOutput.WriteLineTimeCount(phase:="All", sw:=swAll, nr:=_requests.Count, desc:=desc)
+            ConsoleOutput.WritelnTimeAndCount(phase:=$"All{MftReadId()}", sw:=swAll, nr:=_requests.Count, desc:=desc)
         End Sub
 
     End Module

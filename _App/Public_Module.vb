@@ -24,6 +24,9 @@ Friend Module Public_Module
         Public ReadOnly Property NoMftId As String = "NOMFT"
         Public ReadOnly Property IncludeId As String = "INCLUDE"
         Public ReadOnly Property ExcludeId As String = "EXCLUDE"
+        Public ReadOnly Property DstId As String = "DST"
+
+        Public Property UseDst As Boolean
 
         ' neue files nicht kopieren, wenn auf den lookup drives bereits files existieren, deren timestamp sich um nicht mehr
         ' als der angegebene sekunden wert unterscheidet.

@@ -11,6 +11,7 @@ Namespace ApplyActions
         Private _checkedFiles As Long = 0L
         Private _totalBytesCompared As Long = 0L
         Private _mismatchCount As Long = 0L
+        Private _lastDirShown As String = Nothing
 
         Public Sub ApplyContentCompare(
                                        srcRoot As String,
@@ -18,8 +19,7 @@ Namespace ApplyActions
                                        deltas As List(Of MftDecode.TreeDeltaItem_)
                                        )
 
-            Dim swCompare As New Stopwatch
-            swCompare.Start()
+            Dim swCompare = Stopwatch.StartNew
             Dim itemsToCompare = deltas.Where(Function(d) d.Action = MftDecode.ETreeDeltaAction.CompareContent).
                                         OrderBy(Function(d) d.SrcRecordIndex).
                                         ToList()
@@ -33,15 +33,17 @@ Namespace ApplyActions
             _totalBytesCompared = 0L
             _mismatchCount = 0L
 
-            For Each item In itemsToCompare
-                ItemContentCompare(srcRoot, dstRoot, comparedSrcRecords, srcBuf, dstBuf, item)
-            Next item
-
+            ApplyForEach(
+                         action:=MftDecode.ETreeDeltaAction.CompareContent,
+                         items:=itemsToCompare,
+                         applyAction:=Sub(item) ItemContentCompare(srcRoot, dstRoot, comparedSrcRecords, srcBuf, dstBuf, item)
+                         )
             swCompare.Stop()
+
             ConsoleOutput.ClearProgressLine(Console.WindowWidth)
-            ConsoleOutput.WriteLineTimeCount(phase:="Compare checks", sw:=swCompare, nr:=_checkedFiles, desc:="files checked")
-            ConsoleOutput.WriteLineTimeCount(phase:="Compare mismatches", sw:=swCompare, nr:=_mismatchCount, desc:="mismatch(es)")
-            ConsoleOutput.WriteLineTimeCount(phase:="Compare totalbytes", sw:=swCompare, nr:=_totalBytesCompared, desc:=$"{ConsoleOutput.FormatFileSize(_totalBytesCompared)} read per side")
+            ConsoleOutput.WritelnTimeAndCount(phase:="Compare checks", sw:=swCompare, nr:=_checkedFiles, desc:="files checked")
+            ConsoleOutput.WritelnTimeAndCount(phase:="Compare mismatches", sw:=swCompare, nr:=_mismatchCount, desc:="mismatch(es)")
+            ConsoleOutput.WritelnTimeAndCount(phase:="Compare totalbytes", sw:=swCompare, nr:=_totalBytesCompared, desc:=$"{ConsoleOutput.FormatFileSize(_totalBytesCompared)} read per side")
         End Sub
 
         Private Sub ItemContentCompare(
@@ -61,6 +63,14 @@ Namespace ApplyActions
             Dim srcPath As String = EnsureExtendedPath(Path.Combine(srcRoot, item.RelativePath))
             Dim dstPath As String = EnsureExtendedPath(Path.Combine(dstRoot, item.RelativePath))
 
+            If True Then
+                Dim dir = IO.Path.GetDirectoryName(item.RelativePath)
+                If dir <> _lastDirShown Then
+                    ConsoleOutput.WriteAction(action:=MftDecode.ETreeDeltaAction.CompareContent, relativePath:=dir, utcTime:=Nothing, size:=Nothing)
+                    _lastDirShown = dir
+                End If
+            End If
+
             Try
                 Dim fileBytesRead As Long = 0L
                 Dim isEqual As Boolean = AreFilesByteEqual(srcPath, dstPath, srcBuf, dstBuf, item.RelativePath, fileBytesRead)
@@ -74,11 +84,12 @@ Namespace ApplyActions
                     Dim dstTs As Date = IO.File.GetLastWriteTimeUtc(dstPath)
                     Dim srcLen As Long = New FileInfo(srcPath).Length
                     Dim dstLen As Long = New FileInfo(dstPath).Length
-                    ConsoleOutput.WriteAction(MftDecode.ETreeDeltaAction.CopyModified, item.RelativePath, srcTs, srcLen, dstTs, dstLen)
+                    ConsoleOutput.WriteAction(MftDecode.ETreeDeltaAction.CompareContent, item.RelativePath, srcTs, srcLen, dstTs, dstLen)
+                    ConsoleOutput.WritelnError($"compare failed for {item.RelativePath.Quote}")
                 End If
 
             Catch ex As Exception
-                ConsoleOutput.WriteErrorEx(item.Action, item.RelativePath, ex)
+                ConsoleOutput.WriteErrorException(item.Action, item.RelativePath, ex)
             End Try
         End Sub
 
@@ -96,9 +107,6 @@ Namespace ApplyActions
             Dim lastUpdateMs As Long = 0L
             Dim progressShown As Boolean = False
             Dim lastLineLength As Integer = 0
-
-            ConsoleOutput.ClearProgressLine(Console.WindowWidth)
-            ConsoleOutput.WriteColored(vbCr, PublicVars.StatusColor())
 
             Try
                 Using srcStream As New FileStream(srcPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, srcBuf.Length, FileOptions.SequentialScan),
@@ -127,12 +135,12 @@ Namespace ApplyActions
                         End If
 
                         Dim progressRow As Integer = Console.CursorTop
-                        ConsoleOutput.UpdateProgressAtRow(
-                                                          phase:="Compare", label:=displayPath,
-                                                          doneBytes:=bytesReadPerSide, totalBytes:=totalBytes,
-                                                          swTotal:=swCompare, swPhase:=swPhase,
-                                                          lastUpdateMs:=lastUpdateMs, progressShown:=progressShown,
-                                                          lastLineLength:=lastLineLength, rowIndex:=progressRow)
+                        ConsoleOutput.UpdateProgressIfSlow(
+                                                           phase:="Compare", label:=displayPath,
+                                                           doneBytes:=bytesReadPerSide, totalBytes:=totalBytes,
+                                                           swTotal:=swCompare, swPhase:=swPhase,
+                                                           lastUpdateMs:=lastUpdateMs, progressShown:=progressShown,
+                                                           lastLineLength:=lastLineLength, progressRow:=progressRow)
                     End While
                 End Using
 
@@ -140,7 +148,7 @@ Namespace ApplyActions
                 swCompare.Stop()
                 swPhase.Stop()
                 If progressShown Then
-                    ConsoleOutput.WriteColored(vbCr, PublicVars.StatusColor())
+                    ConsoleOutput.ClearProgressLine(lastLineLength)
                 End If
             End Try
 

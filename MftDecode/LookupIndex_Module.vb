@@ -170,8 +170,8 @@ Namespace MftDecode
             swLookupIndex.Stop()
 
             Dim drivesText As String = String.Join(",", lookupReqs.Select(Function(e) $"{Char.ToUpperInvariant(e.Drive)}:"))
-            Dim labelIndex As String = "LookupIndex"
-            ConsoleOutput.WriteLineTimeCount(phase:=labelIndex, sw:=swLookupIndex, nr:=index.Count, desc:=$"files indexed on {drivesText}")
+            Dim labelIndex As String = "Lookup"
+            ConsoleOutput.WritelnTimeAndCount(phase:=labelIndex, sw:=swLookupIndex, nr:=index.Count, desc:=$"files indexed on {drivesText}")
 
             Return index
         End Function

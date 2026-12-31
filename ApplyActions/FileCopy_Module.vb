@@ -62,6 +62,13 @@ Namespace ApplyActions
                          )
         End Sub
 
+        Private Sub EnsureParentDirectory(dstPath As String)
+            Dim parentDir As String = Path.GetDirectoryName(dstPath)
+            If Not String.IsNullOrEmpty(parentDir) Then
+                Directory.CreateDirectory(parentDir)
+            End If
+        End Sub
+
         Private Sub ItemFileCopy(
                                  srcRoot As String,
                                  dstRoot As String,
@@ -72,11 +79,6 @@ Namespace ApplyActions
             Dim dstPath As String = EnsureExtendedPath(Path.Combine(dstRoot, item.RelativePath))
 
             Try
-                Dim parentDir As String = Path.GetDirectoryName(dstPath)
-                If Not String.IsNullOrEmpty(parentDir) AndAlso Not PublicVars.UseDryRun Then
-                    Directory.CreateDirectory(parentDir)
-                End If
-
                 Dim srcInfo As New FileInfo(srcPath)
                 Dim srcAttrs As FileAttributes = srcInfo.Attributes
                 Dim srcLastWriteUtc As Date = srcInfo.LastWriteTimeUtc
@@ -84,9 +86,7 @@ Namespace ApplyActions
 
                 Dim dstTs As Date? = Nothing
                 Dim dstSize As Long? = Nothing
-                If ReadFileMeta(dstPath, dstTs, dstSize) AndAlso Not PublicVars.UseDryRun Then
-                    ClearBlockingAttributes(dstPath)
-                End If
+                Dim dstMetaExists As Boolean = ReadFileMeta(dstPath, dstTs, dstSize)
 
                 Dim existingDstTarget As String = Nothing
                 Dim linked As Boolean = False
@@ -94,6 +94,10 @@ Namespace ApplyActions
                 If item.IsHardLink AndAlso copiedBySrcRecord.TryGetValue(item.SrcRecordIndex, existingDstTarget) Then
                     ' CreateHardLinkW requires lpFileName not to exist yet.
                     If ConsoleOutput.WriteAction(MftDecode.ETreeDeltaAction.CopyHardlink, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
+                        EnsureParentDirectory(dstPath)
+                        If dstMetaExists Then
+                            ClearBlockingAttributes(dstPath)
+                        End If
                         If File.Exists(dstPath) Then
                             File.Delete(dstPath)
                         End If
@@ -107,49 +111,61 @@ Namespace ApplyActions
                 End If
 
                 If Not linked Then
-                    If ConsoleOutput.WriteAction(item.Action, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
+                    If PublicVars.UseCreateLink Then
+                        Dim linkTarget As String = Path.Combine(PublicVars.SrcEp.CopyRoot, item.RelativePath)
+                        Dim existingInfo As New FileInfo(dstPath)
+                        Dim linkEntryExists As Boolean = existingInfo.Exists OrElse existingInfo.LinkTarget IsNot Nothing
+                        Dim alreadyValid As Boolean =
+                            linkEntryExists AndAlso
+                            String.Equals(existingInfo.LinkTarget, linkTarget, StringComparison.OrdinalIgnoreCase)
 
-                        If PublicVars.UseCreateLink Then
-                            Dim linkTarget As String = Path.Combine(PublicVars.SrcEp.CopyRoot, item.RelativePath)
-
-                            ' Skip recreating the symlink when it already points to the expected source path.
-                            Dim existingInfo As New FileInfo(dstPath)
-                            If existingInfo.Exists AndAlso
-                                    (existingInfo.Attributes And FileAttributes.ReparsePoint) <> 0 AndAlso
-                                    String.Equals(existingInfo.LinkTarget, linkTarget, StringComparison.OrdinalIgnoreCase) Then
-                                Return
+                        If Not alreadyValid AndAlso
+                           ConsoleOutput.WriteAction(MftDecode.ETreeDeltaAction.CopyReparse, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
+                            EnsureParentDirectory(dstPath)
+                            If dstMetaExists Then
+                                ClearBlockingAttributes(dstPath)
                             End If
-
-                            If ConsoleOutput.WriteAction(MftDecode.ETreeDeltaAction.CopyReparse, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
-                                If existingInfo.Exists Then
-                                    File.Delete(dstPath)
-                                End If
-                                Dim flags As UInteger = SYMBOLIC_LINK_FLAG_FILE Or SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE
-                                If Not CreateSymbolicLinkW(dstPath, linkTarget, flags) Then
-                                    Throw New ComponentModel.Win32Exception(
-                                                                            Marshal.GetLastWin32Error(),
-                                                                            $"CreateSymbolicLinkW failed: '{dstPath}' -> '{linkTarget}'")
-                                End If
+                            If linkEntryExists Then
+                                File.Delete(dstPath)
                             End If
-
-                            Return
+                            Dim flags As UInteger = SYMBOLIC_LINK_FLAG_FILE Or SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE
+                            If Not CreateSymbolicLinkW(dstPath, linkTarget, flags) Then
+                                Throw New ComponentModel.Win32Exception(
+                                                                        Marshal.GetLastWin32Error(),
+                                                                        $"CreateSymbolicLinkW failed: '{dstPath}' -> '{linkTarget}'")
+                            End If
                         End If
 
-                        CopyAndVerify(srcPath, dstPath, item.RelativePath)
-                        ' Always apply LastWriteTimeUtc before restoring attributes so ReadOnly does not block it.
-                        File.SetLastWriteTimeUtc(dstPath, srcLastWriteUtc)
-                        File.SetAttributes(dstPath, srcAttrs)
-                    End If
-
-                    If item.IsHardLink AndAlso Not copiedBySrcRecord.ContainsKey(item.SrcRecordIndex) Then
-                        copiedBySrcRecord(item.SrcRecordIndex) = dstPath
+                    ElseIf ConsoleOutput.WriteAction(item.Action, item.RelativePath, srcLastWriteUtc, srcSize, dstTs, dstSize) Then
+                        If PublicVars.UseDst AndAlso
+                           dstTs.HasValue AndAlso
+                           dstSize.HasValue AndAlso
+                           dstSize.Value = srcSize AndAlso
+                           Math.Abs(Math.Abs(srcLastWriteUtc.Ticks - dstTs.Value.Ticks) - TimeSpan.TicksPerHour) <= 2L * TimeSpan.TicksPerSecond Then
+                            If dstMetaExists Then
+                                ClearBlockingAttributes(dstPath)
+                            End If
+                            File.SetLastWriteTimeUtc(dstPath, srcLastWriteUtc)
+                            File.SetAttributes(dstPath, srcAttrs)
+                        Else
+                            EnsureParentDirectory(dstPath)
+                            If dstMetaExists Then
+                                ClearBlockingAttributes(dstPath)
+                            End If
+                            CopyAndVerify(srcPath, dstPath, item.RelativePath)
+                            ' Always apply LastWriteTimeUtc before restoring attributes so ReadOnly does not block it.
+                            File.SetLastWriteTimeUtc(dstPath, srcLastWriteUtc)
+                            File.SetAttributes(dstPath, srcAttrs)
+                        End If
                     End If
                 End If
 
+                If item.IsHardLink AndAlso Not copiedBySrcRecord.ContainsKey(item.SrcRecordIndex) Then
+                    copiedBySrcRecord(item.SrcRecordIndex) = dstPath
+                End If
+
             Catch ex As IOException
-                ' Prüfe im Catch-Block von ItemFileCopy (in ApplyActions/FileCopy_Module.vb) die unteren 16 Bits von ex.HResult
-                ' auf die beiden Windows-Sharing-/Lock-Fehlercodes 32 (ERROR_SHARING_VIOLATION) und 33 (ERROR_LOCK_VIOLATION).
-                ' Trifft einer davon zu und ist /VSS noch nicht aktiv (Not PublicVars.UseVSS), hängst du direkt den Hinweis auf /VSS an die Fehlermeldung an.
+                ' Append a /VSS hint on Windows sharing (32) or byte-range lock (33) violations when /VSS is off.
                 Const ERROR_SHARING_VIOLATION As Integer = 32
                 Const ERROR_LOCK_VIOLATION As Integer = 33
                 Dim win32Code As Integer = ex.HResult And &HFFFF
@@ -157,13 +173,13 @@ Namespace ApplyActions
                     Dim withHint As New IOException(
                                                     $"{ex.Message} Hint: The file is in use by another process — re-run with /VSS to copy from a Volume Shadow Copy snapshot.",
                                                     ex)
-                    ConsoleOutput.WriteErrorEx(item.Action, item.RelativePath, withHint)
+                    ConsoleOutput.WriteErrorException(item.Action, item.RelativePath, withHint)
                 Else
-                    ConsoleOutput.WriteErrorEx(item.Action, item.RelativePath, ex)
+                    ConsoleOutput.WriteErrorException(item.Action, item.RelativePath, ex)
                 End If
 
             Catch ex As Exception
-                ConsoleOutput.WriteErrorEx(item.Action, item.RelativePath, ex)
+                ConsoleOutput.WriteErrorException(item.Action, item.RelativePath, ex)
             End Try
         End Sub
 

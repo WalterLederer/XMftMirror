@@ -93,4 +93,8 @@ Friend Module Util_Module
         Return source.Trim().Trim(""""c)
     End Function
 
+    Friend Function JoinPathSegments(pathSegments As List(Of String)) As String
+        Return String.Join("\", pathSegments)
+    End Function
+
 End Module
