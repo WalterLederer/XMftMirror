@@ -9,12 +9,13 @@ Friend Module Main_Module
     ''' Returns 0 on success, 1 on argument or per-item errors, and 2 on fatal failures.
     ''' </summary>
     Public Function Main(args As String()) As Integer
+        Dim exitCode As Integer = 0
         Try
-            Dim ret = Init(args)
-            If ret = 0 Then
+            exitCode = Init(args)
+            If exitCode = 0 Then
                 ProcessAll()
-            ElseIf ret < 0 Then
-                Return 0                                                                           ' agent mode
+            ElseIf exitCode < 0 Then
+                Return 0                                                                           ' agent mode, return ok = 0
             Else
                 PublicVars.ErrorCount += 1
             End If
@@ -34,7 +35,7 @@ Friend Module Main_Module
             Return ExitWithOptionalPause(1)
         End If
 
-        Return 0
+        Return exitCode
     End Function
 
     Private Function Init(args() As String) As Integer
