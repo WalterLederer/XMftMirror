@@ -189,19 +189,37 @@ Namespace MftRemote
             ' Ordner auf demselben Gerät im _byVolume-Dictionary von MftBatchReader_Module.
             '
             If trimmed.StartsWith(MirrorEndpoint_.AdbPrefix, StringComparison.OrdinalIgnoreCase) Then
-                ' Supported forms:
-                '   adb:///sdcard/DCIM/Camera              (empty serial = default device)
-                '   adb://emulator-5554/storage/emulated/0/Books
-                Dim rest As String = trimmed.Substring(MirrorEndpoint_.AdbPrefix.Length).Replace("\"c, "/"c)
-                Dim slashIdx As Integer = rest.IndexOf("/"c)
-                If slashIdx < 0 Then
-                    errorMessage = $"Invalid ADB endpoint '{rawInput}'. Expected 'adb://[serial]/path'."
+                ' Tolerate both "adb://serial/path" and accidentally collapsed "adb:/serial/path".
+                Dim afterScheme As String = trimmed.Substring("adb:".Length).Replace("\"c, "/"c)
+                Dim hasTripleSlash As Boolean = afterScheme.StartsWith("///", StringComparison.Ordinal)
+                Dim rest As String = afterScheme.TrimStart("/"c)
+
+                Dim serial As String
+                Dim cleanRel As String
+                If hasTripleSlash Then
+                    serial = String.Empty
+                    cleanRel = rest.Trim("/"c)
+                Else
+                    Dim slashIdx As Integer = rest.IndexOf("/"c)
+                    If slashIdx < 0 Then
+                        errorMessage = $"Invalid ADB endpoint '{rawInput}'. Expected 'adb://[serial]/path'."
+                        Return False
+                    End If
+                    serial = rest.Substring(0, slashIdx).Trim()
+                    cleanRel = rest.Substring(slashIdx + 1).Trim("/"c)
+                End If
+
+                While cleanRel.Contains("//", StringComparison.Ordinal)
+                    cleanRel = cleanRel.Replace("//", "/", StringComparison.Ordinal)
+                End While
+
+                If String.IsNullOrEmpty(cleanRel) Then
+                    errorMessage = $"Invalid ADB endpoint '{rawInput}': remote path after device serial is empty."
                     Return False
                 End If
 
-                Dim serial = rest.Substring(0, slashIdx).Trim()
-                Dim cleanRel = rest.Substring(slashIdx + 1).Trim("/"c)
-                Dim posixPath = "/" & cleanRel
+                Dim posixPath As String = "/" & cleanRel
+                Dim displayRoot As String = $"adb://{serial}{posixPath}"
 
                 endpoint = New MirrorEndpoint_ With
                            {
@@ -212,7 +230,7 @@ Namespace MftRemote
                                .ServerName = serial,
                                .DriveLetter = ControlChars.NullChar,
                                .SubFolder = cleanRel.Replace("/"c, "\"c),
-                               .CopyRoot = posixPath
+                               .CopyRoot = displayRoot
                            }
                 Return True
             End If

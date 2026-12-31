@@ -338,7 +338,8 @@ Namespace AdbRemote
             If String.IsNullOrWhiteSpace(rawRoot) Then
                 Return String.Empty
             End If
-            Dim cleaned As String = rawRoot.Replace("", "/").TrimEnd("/"c)
+
+            Dim cleaned As String = rawRoot.Replace("\", "/").TrimEnd("/"c)
             If Not cleaned.StartsWith("/"c) Then
                 cleaned = "/" & cleaned
             End If
