@@ -14,7 +14,7 @@ Friend Module Main_Module
             If ret = 0 Then
                 ProcessAll()
             ElseIf ret < 0 Then
-                Return 0
+                Return 0                                                                           ' agent mode
             Else
                 PublicVars.ErrorCount += 1
             End If
@@ -50,7 +50,7 @@ Friend Module Main_Module
                     Dim id = args(1).TrimQuotes
                     PublicVars.AgentRunId = IO.Path.GetFileName(id)
                     MftRemote.RunAsOneShotService()
-                    Return 0
+                    Return -1
                 End If
 
                 ShowUsage()
@@ -117,15 +117,24 @@ Friend Module Main_Module
     Private Function CheckForAbort(srcRaw As String, dstRaw As String) As Integer
         With PublicVars
 
-            ' Verify local source directories immediately; remote UNC shares are validated
-            ' when the transient agent opens the volume or snapshot.
-            If Not .SrcEp.IsUncRemote AndAlso Not IO.Directory.Exists(.SrcEp.CopyRoot) Then
+            ' Verify local source directories immediately; UNC and ADB sources are checked on connect.
+            If Not .SrcEp.IsUncRemote AndAlso Not .SrcEp.IsAdb AndAlso Not IO.Directory.Exists(.SrcEp.CopyRoot) Then
                 Console.Error.WriteLine($"Source directory { .SrcEp.CopyRoot.Quote} does not exist.")
                 Return 1
             End If
 
             If (.SrcEp.IsUncRemote OrElse .SrcEp.IsAdb) AndAlso (.DstEp.IsUncRemote OrElse .DstEp.IsAdb) Then
-                Console.Error.WriteLine($"Source and Destination cannot be both remote")
+                Console.Error.WriteLine("Source and Destination cannot be both remote.")
+                Return 1
+            End If
+
+            If .UseVSS AndAlso (.SrcEp.IsAdb OrElse .DstEp.IsAdb) Then
+                Console.Error.WriteLine($"/{ .VssId} is not supported with adb:// endpoints.")
+                Return 1
+            End If
+
+            If .UseCreateLink AndAlso .DstEp.IsAdb Then
+                Console.Error.WriteLine("Creating symbolic links on an adb:// destination is not supported.")
                 Return 1
             End If
 
