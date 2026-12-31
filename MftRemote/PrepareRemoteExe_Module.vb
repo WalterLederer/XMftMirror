@@ -97,7 +97,7 @@ Namespace MftRemote
             If TryResolveShareExe(host, PublicVars.App, exeFilename, localExeOnRemote) Then
                 remoteUncTempDir = Nothing
                 remoteLocalCmd = $"{localExeOnRemote.Quote} /agent {PublicVars.AgentRunId}"
-                PublicVars.RemoteModeAgentStatus = $"Using existing share '\\{host}\{PublicVars.App}' with agent executable '{localExeOnRemote}'."
+                PublicVars.RemoteModeAgentStatus = $"Using '\\{host}\{PublicVars.App}': '{localExeOnRemote}'."
                 Return True
             End If
 

@@ -188,6 +188,12 @@
                     _reservedRowsValid = False
                 End If
 
+                ' When the terminal was resized during a multi-row scan, skip redrawing
+                ' secondary rows via vbCr so parallel tasks never stack duplicate lines.
+                If Not captureRowOnFirstDraw AndAlso Not _reservedRowsValid Then
+                    Return
+                End If
+
                 ' Only use absolute SetCursorPosition for pre-reserved multi-row bars;
                 ' single-line copy/verify/compare bars stay resize-safe with vbCr.
                 If Not captureRowOnFirstDraw AndAlso _reservedRowsValid AndAlso targetRow >= 0 AndAlso targetRow < Console.BufferHeight Then
@@ -244,12 +250,12 @@
                 Return
             End If
 
-            If _reservedRowsValid AndAlso Console.WindowWidth <> _reservedWindowWidth Then
-                _reservedRowsValid = False
-            End If
-
             SyncLock _progressLock
                 Try
+                    If _reservedRowsValid AndAlso Console.WindowWidth <> _reservedWindowWidth Then
+                        _reservedRowsValid = False
+                    End If
+
                     If _reservedRowsValid Then
                         Dim width As Integer = Math.Max(1, Math.Min(Console.WindowWidth, Console.BufferWidth) - 1)
                         Dim blank As New String(" "c, width)
@@ -258,6 +264,9 @@
                             Console.Write(blank)
                         Next i
                         Console.SetCursorPosition(0, firstRow)
+                    Else
+                        ' Cursor position shifted during resize: move to a clean new line.
+                        Console.WriteLine()
                     End If
                 Catch
                 Finally
