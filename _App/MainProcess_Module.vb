@@ -155,14 +155,16 @@ Friend Module MainProcess_Module
                     skipped += 1L
                     ' Remove an already existing destination file/symlink when it now matches a lookup drive.
                     If d.DstRecordIndex <> 0UL Then
-                        filtered.Add(New TreeDeltaItem_ With
-                                     {
-                                         .Action = ETreeDeltaAction.DeleteFile,
-                                         .RelativePath = d.RelativePath,
-                                         .DstRecordIndex = d.DstRecordIndex,
-                                         .IsDirectory = False,
-                                         .LastWriteUtcTicks = d.LastWriteUtcTicks
-                                     })
+                        If Not PublicVars.UseNoDelete Then
+                            filtered.Add(New TreeDeltaItem_ With
+                                         {
+                                             .Action = ETreeDeltaAction.DeleteFile,
+                                             .RelativePath = d.RelativePath,
+                                             .DstRecordIndex = d.DstRecordIndex,
+                                             .IsDirectory = False,
+                                             .LastWriteUtcTicks = d.LastWriteUtcTicks
+                                         })
+                        End If
                     End If
                 Else
                     filtered.Add(d)
