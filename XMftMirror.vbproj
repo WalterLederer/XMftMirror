@@ -6,6 +6,7 @@
     <RootNamespace>XMftMirror</RootNamespace>
     <OptionStrict>On</OptionStrict>
     <OptionCompare>Text</OptionCompare>
+    <PackageIcon>8ba8261813d7466bef2e04357d50a343.Jpeg</PackageIcon>
   </PropertyGroup>
   <ItemGroup>
     <None Remove="Doc\hints.txt" />
@@ -20,10 +21,13 @@
   <ItemGroup>
     <Folder Include="AdbRemote\Local\" />
     <Folder Include="Doc\" />
-    <Folder Include="Resources\" />
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="Resources\8ba8261813d7466bef2e04357d50a343.Jpeg">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
     <None Update="Resources\AdbAliasList.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
