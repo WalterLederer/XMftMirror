@@ -27,11 +27,13 @@ Namespace ApplyActions
                     Directory.CreateDirectory(EnsureExtendedPath(dstRoot))
                 End If
 
-                ' Delete obsolete files before directories to resolve file/folder type replacements cleanly.
-                ApplyFileDelete(dstRoot, deltas)
+                If Not PublicVars.UseNoDelete Then
+                    ' Delete obsolete files before directories to resolve file/folder type replacements cleanly.
+                    ApplyFileDelete(dstRoot, deltas)
 
-                ' Delete obsolete directories deepest-first.
-                ApplyDirectoryDelete(dstRoot, deltas)
+                    ' Delete obsolete directories deepest-first.
+                    ApplyDirectoryDelete(dstRoot, deltas)
+                End If
 
                 ' Create newly added empty directories.
                 ApplyDirectoryCreate(srcRoot, dstRoot, deltas)

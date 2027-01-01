@@ -65,9 +65,11 @@
                         CompareReparsePointHandling(dstItems, copyReparsePoints, pathSegments, deltas, srcNode, srcItem, dstNode, existsInDst)
 
                     ElseIf srcItem.IsDirectory Then
-                        existingBySrcRecord = CompareDirHandling(srcItems, dstItems, srcChildren, dstChildren, copyReparsePoints,
-                                                                 pathSegments, deltas, existingBySrcRecord,
-                                                                 includeUnchangedForCompare, srcNode, dstNode, existsInDst)
+                        If Not PublicVars.UseFlat Then
+                            existingBySrcRecord = CompareDirHandling(srcItems, dstItems, srcChildren, dstChildren, copyReparsePoints,
+                                                                     pathSegments, deltas, existingBySrcRecord,
+                                                                     includeUnchangedForCompare, srcNode, dstNode, existsInDst)
+                        End If
                     Else                                                                           ' file
                         Dim isMultiLink = srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1
 
@@ -85,7 +87,17 @@
             If dstByName IsNot Nothing Then
                 For Each leftover As TreeNodeRef_ In dstByName.Values
                     Dim dstItem As MftParser_Module.MftItem_ = dstItems(leftover.RecordIndex)
-                    If Not dstItem.IsDirectory AndAlso Not MatchesFileFilters(fileName:=leftover.Name, lastWriteUtcTicks:=dstItem.LastWriteUtcTicks) Then
+
+                    Dim hasSelectiveInclude As Boolean =
+                        PublicVars.UseIncludeDay1 OrElse
+                        PublicVars.UseFlat OrElse
+                        (PublicVars.IncludePatterns IsNot Nothing AndAlso PublicVars.IncludePatterns.Length > 0)
+
+                    If dstItem.IsDirectory Then
+                        If hasSelectiveInclude Then
+                            Continue For
+                        End If
+                    ElseIf Not MatchesFileFilters(fileName:=leftover.Name, lastWriteUtcTicks:=dstItem.LastWriteUtcTicks) Then
                         Continue For
                     End If
 

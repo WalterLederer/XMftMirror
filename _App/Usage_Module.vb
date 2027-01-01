@@ -25,6 +25,8 @@ Options:
     /{ .IncludeId}       Include specified files only (useful for filtering), e.g. /Include ""*.txt,*.jpg""
     /{ .IncludeDay1Id}   Include only files from day 1 of current month
     /{ .ExcludeId}       Exclude specified files (useful for filtering), e.g. /Exclude ""*.tmp""
+    /{ .FlatId}          no recursive copy, only flat (src and dst)
+    /{ .NoDeleteId}      no delete on dst
 
     /{ .DiffSecondsId}   Exclude if timestamp diff in seconds of existing files is smaller, e.g. /DiffSeconds 5
     /{ .LookupDrivesId}  Specify drives to lookup for duplicates to skip (e.g., /LookupDrives ""cde"")

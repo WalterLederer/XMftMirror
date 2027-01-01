@@ -37,6 +37,10 @@
                         .UseAdbPrefixDcim = True
                     Case .IncludeDay1Id
                         .UseIncludeDay1 = True
+                    Case .FlatId
+                        .UseFlat = True
+                    Case .NoDeleteId
+                        .UseNoDelete = True
                     Case Else
                         ok = False
                 End Select

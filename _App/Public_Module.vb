@@ -50,6 +50,13 @@ Friend Module Public_Module
         Public ReadOnly Property IncludeDay1Id As String = "IncludeDay1"
         Public Property UseIncludeDay1 As Boolean
 
+        Public ReadOnly Property FlatId As String = "Flat"
+        Public Property UseFlat As Boolean
+
+        Public ReadOnly Property NoDeleteId As String = "NoDelete"
+        Public Property UseNoDelete As Boolean
+
+
         ' neue files nicht kopieren, wenn auf den lookup drives bereits files existieren, deren timestamp sich um nicht mehr
         ' als der angegebene sekunden wert unterscheidet.
         ' die logik dabei ist, dass neue fotos immer komplett auf die lookup drives kopiert werden
