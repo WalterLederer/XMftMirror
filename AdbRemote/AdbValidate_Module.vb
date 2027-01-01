@@ -95,7 +95,7 @@ Namespace AdbRemote
                 Return False
             End If
 
-            Const notFoundMsg = " not found in alias list or in 'adb devices -l'"
+            Const notFoundMsg = " not found in 'adb devices -l'"
             Dim targetModel As String = Nothing
             If _adbModelByAlias.TryGetValue(serialOrAlias, targetModel) Then
                 Dim matches = devices.Where(
