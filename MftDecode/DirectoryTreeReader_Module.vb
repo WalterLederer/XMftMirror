@@ -16,9 +16,9 @@ Namespace MftDecode
         Public Function ReadDirectoryTree(
                                           rootPath As String,
                                           subFolder As String
-                                          ) As Dictionary(Of ULong, LinearMftParser_Module.MftItem_)
+                                          ) As Dictionary(Of ULong, MftParser_Module.MftItem_)
 
-            Dim items As New Dictionary(Of ULong, LinearMftParser_Module.MftItem_)
+            Dim items As New Dictionary(Of ULong, MftParser_Module.MftItem_)
             Dim nextId As ULong = 100UL
 
             ' Create synthetic ancestor folder nodes from NTFS_ROOT_FRN (5) down to subFolder
@@ -32,7 +32,7 @@ Namespace MftDecode
                 Dim folderId As ULong = nextId
                 nextId += 1UL
 
-                Dim link As New LinearMftParser_Module.MftNameLink_ With
+                Dim link As New MftParser_Module.MftNameLink_ With
                     {
                         .ParentIndex = currentParentId,
                         .Name = seg,
@@ -40,7 +40,7 @@ Namespace MftDecode
                         .IsReparsePoint = False
                     }
 
-                items(folderId) = New LinearMftParser_Module.MftItem_ With
+                items(folderId) = New MftParser_Module.MftItem_ With
                                   {
                                       .RecordIndex = folderId,
                                       .ParentIndex = currentParentId,
@@ -49,7 +49,7 @@ Namespace MftDecode
                                       .IsReparsePoint = False,
                                       .Size = 0L,
                                       .LastWriteUtcTicks = 0L,
-                                      .Links = New List(Of LinearMftParser_Module.MftNameLink_) From {link}
+                                      .Links = New List(Of MftParser_Module.MftNameLink_) From {link}
                                   }
 
                 currentParentId = folderId
@@ -74,7 +74,7 @@ Namespace MftDecode
         Private Sub ScanDirectoryRecursive(
                                            dirPath As String,
                                            parentId As ULong,
-                                           items As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
+                                           items As Dictionary(Of ULong, MftParser_Module.MftItem_),
                                            ByRef nextId As ULong
                                            )
 
@@ -112,7 +112,7 @@ Namespace MftDecode
                 Dim id As ULong = nextId
                 nextId += 1UL
 
-                Dim link As New LinearMftParser_Module.MftNameLink_ With
+                Dim link As New MftParser_Module.MftNameLink_ With
                     {
                         .ParentIndex = parentId,
                         .Name = entry.Name,
@@ -121,7 +121,7 @@ Namespace MftDecode
                         .IsReparsePoint = isReparse
                     }
 
-                items(id) = New LinearMftParser_Module.MftItem_ With
+                items(id) = New MftParser_Module.MftItem_ With
                             {
                                 .RecordIndex = id,
                                 .ParentIndex = parentId,
@@ -130,7 +130,7 @@ Namespace MftDecode
                                 .IsReparsePoint = isReparse,
                                 .Size = size,
                                 .LastWriteUtcTicks = entry.LastWriteTimeUtc.Ticks,
-                                .Links = New List(Of LinearMftParser_Module.MftNameLink_) From {link}
+                                .Links = New List(Of MftParser_Module.MftNameLink_) From {link}
                             }
 
                 ' Descend only into real directories; never follow junctions or symlinks.

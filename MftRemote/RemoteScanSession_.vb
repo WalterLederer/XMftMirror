@@ -1,5 +1,5 @@
 ﻿Imports System.IO.Pipes
-Imports XMftMirror.MftDecode.LinearMftParser_Module
+Imports XMftMirror.MftDecode.MftParser_Module
 
 Namespace MftRemote
 

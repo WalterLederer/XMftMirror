@@ -124,7 +124,7 @@ Namespace MftDecode
         ''' calls), excluding the exact source and destination subtrees when they share a drive.
         ''' </summary>
         Friend Function BuildLookupIndex(
-                                         lookupReqs As IList(Of (Drive As Char, Req As MftBatchReader_Module.MftReadRequest_)),
+                                         lookupReqs As IList(Of (Drive As Char, Req As BatchReader_Module.MftReadRequest_)),
                                          srcEp As MftRemote.MirrorEndpoint_,
                                          dstEp As MftRemote.MirrorEndpoint_
                                          ) As LookupFileIndex_
@@ -177,7 +177,7 @@ Namespace MftDecode
         End Function
 
         Private Function ResolveFolderId(
-                                         items As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
+                                         items As Dictionary(Of ULong, MftParser_Module.MftItem_),
                                          subFolder As String
                                          ) As ULong
 
@@ -209,7 +209,7 @@ Namespace MftDecode
         End Function
 
         Private Sub CollectDriveFiles(
-                                      items As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
+                                      items As Dictionary(Of ULong, MftParser_Module.MftItem_),
                                       excludedFolderIds As HashSet(Of ULong),
                                       index As LookupFileIndex_
                                       )

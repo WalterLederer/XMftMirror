@@ -12,14 +12,14 @@ Friend Module MainProcess_Module
     ''' via MftBatchReader_Module (parallel unless /noParallel is set), computes the subtree
     ''' delta, applies optional lookup/timestamp filters, and executes all delta actions.
     ''' </summary>
-    Public Sub ProcessAll()
+    Public Function ProcessAll() As Integer
         Try
             ' 1. Register source (with optional /VSS) and destination scan requests.
             Dim srcReq = MftDecode.AddMftReadRequest("Src", PublicVars.SrcEp, useVss:=PublicVars.UseVSS)
             Dim dstReq = MftDecode.AddMftReadRequest("Dst", PublicVars.DstEp, useVss:=False)
 
             ' 2. Register any additional local /lookupdrives volumes (deduplicated by VolumeKey).
-            Dim lookupReqs As New List(Of (Drive As Char, Req As MftDecode.MftBatchReader_Module.MftReadRequest_))()
+            Dim lookupReqs As New List(Of (Drive As Char, Req As MftDecode.BatchReader_Module.MftReadRequest_))()
             LookupRead(lookupReqs)
 
             ' 3. Run all queued scans together (serial with /noParallel, otherwise parallel).
@@ -96,7 +96,9 @@ Friend Module MainProcess_Module
             ' Tear down remote sessions, temporary VSS shares, local VSS snapshots, and batch queue.
             MftDecode.DisposeBatchResources()
         End Try
-    End Sub
+
+        Return 0
+    End Function
 
     Private Sub LookupRead(
                            lookupReqs As List(Of (Drive As Char, Req As MftDecode.MftReadRequest_))
@@ -129,7 +131,7 @@ Friend Module MainProcess_Module
             Dim swFilter As Stopwatch = Stopwatch.StartNew()
             Dim beforeCount As Long = deltas.Count
             Dim skipped As Long = 0L
-            Dim lookupSec As Integer = PublicVars.LookupSec
+            Dim lookupSec As Integer = PublicVars.DiffSeconds
             Dim filtered As New List(Of TreeDeltaItem_)(deltas.Count)
 
             For Each d As TreeDeltaItem_ In deltas

@@ -33,6 +33,10 @@
                         .UseCreateLink = True
                     Case .DstId
                         .UseDst = True
+                    Case .AdbPrefixDcimId
+                        .UseAdbPrefixDcim = True
+                    Case .IncludeDay1Id
+                        .UseIncludeDay1 = True
                     Case Else
                         ok = False
                 End Select
@@ -65,13 +69,13 @@
                     ElseIf OptionWithDelim(opt, checkOption:=PublicVars.LookupDrivesId) Then
                         PublicVars.LookupDrives = ParseLookupDrives(opt.Substring(PublicVars.LookupDrivesId.Length + 1))
 
-                    ElseIf opt = PublicVars.LookupSecId Then
+                    ElseIf opt = PublicVars.DiffSecondsId Then
                         If i + 1 < args.Length Then
                             i += 1
-                            PublicVars.LookupSec = ParseOptValue(args(i))
+                            PublicVars.DiffSeconds = ParseOptValue(args(i))
                         End If
-                    ElseIf OptionWithDelim(opt, checkOption:=PublicVars.LookupSecId) Then
-                        PublicVars.LookupSec = ParseOptValue(opt.Substring(PublicVars.LookupSecId.Length + 1))
+                    ElseIf OptionWithDelim(opt, checkOption:=PublicVars.DiffSecondsId) Then
+                        PublicVars.DiffSeconds = ParseOptValue(opt.Substring(PublicVars.DiffSecondsId.Length + 1))
 
                     Else
                         ok = False

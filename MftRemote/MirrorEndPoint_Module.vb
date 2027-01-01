@@ -9,7 +9,7 @@ Namespace MftRemote
     ''' </summary>
     Friend Module MirrorEndPoint_Module
 
-        Friend Structure MirrorEndpoint_
+        Friend Class MirrorEndpoint_
 
             ''' <summary>True when targeting an administrative share on a remote host.</summary>
             Public Property IsUncRemote As Boolean
@@ -46,7 +46,7 @@ Namespace MftRemote
                 End Get
             End Property
 
-        End Structure
+        End Class
 
         ''' <summary>
         ''' Validates and normalizes a raw CLI path argument into a MirrorEndpoint_.

@@ -21,8 +21,8 @@
         Friend Sub CompareDirectoryPair(
                                         srcDirId As ULong,
                                         dstDirId As ULong,
-                                        srcItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
-                                        dstItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
+                                        srcItems As Dictionary(Of ULong, MftParser_Module.MftItem_),
+                                        dstItems As Dictionary(Of ULong, MftParser_Module.MftItem_),
                                         srcChildren As Dictionary(Of ULong, List(Of TreeNodeRef_)),
                                         dstChildren As Dictionary(Of ULong, List(Of TreeNodeRef_)),
                                         copyReparsePoints As Boolean,
@@ -50,7 +50,7 @@
 
             If srcList IsNot Nothing Then
                 For Each srcNode As TreeNodeRef_ In srcList
-                    Dim srcItem As LinearMftParser_Module.MftItem_ = srcItems(srcNode.RecordIndex)
+                    Dim srcItem As MftParser_Module.MftItem_ = srcItems(srcNode.RecordIndex)
                     Dim dstNode As TreeNodeRef_ = Nothing
                     Dim existsInDst As Boolean =
                             dstByName IsNot Nothing AndAlso dstByName.TryGetValue(srcNode.Name, dstNode)
@@ -71,7 +71,7 @@
                     Else                                                                           ' file
                         Dim isMultiLink = srcItem.Links IsNot Nothing AndAlso srcItem.Links.Count > 1
 
-                        If MatchesFileFilters(srcNode.Name) Then
+                        If MatchesFileFilters(fileName:=srcNode.Name, lastWriteUtcTicks:=srcItem.LastWriteUtcTicks) Then
                             existingBySrcRecord = CompareFileHandling(dstItems, pathSegments, deltas, existingBySrcRecord,
                                                                       includeUnchangedForCompare, srcNode, srcItem, dstNode, existsInDst, isMultiLink)
                         End If
@@ -84,8 +84,8 @@
             ' Remaining entries in dstByName no longer exist in the source directory.
             If dstByName IsNot Nothing Then
                 For Each leftover As TreeNodeRef_ In dstByName.Values
-                    Dim dstItem As LinearMftParser_Module.MftItem_ = dstItems(leftover.RecordIndex)
-                    If Not dstItem.IsDirectory AndAlso Not MatchesFileFilters(leftover.Name) Then
+                    Dim dstItem As MftParser_Module.MftItem_ = dstItems(leftover.RecordIndex)
+                    If Not dstItem.IsDirectory AndAlso Not MatchesFileFilters(fileName:=leftover.Name, lastWriteUtcTicks:=dstItem.LastWriteUtcTicks) Then
                         Continue For
                     End If
 
@@ -129,7 +129,7 @@
                            })
 
             Else                                                                                   ' DOES exist in dst
-                Dim dstItem As LinearMftParser_Module.MftItem_ = dstItems(dstNode.RecordIndex)
+                Dim dstItem As MftParser_Module.MftItem_ = dstItems(dstNode.RecordIndex)
 
                 If PublicVars.UseCreateLink AndAlso dstNode.IsReparsePoint AndAlso Not dstItem.IsDirectory Then
                     deltas.Add(New TreeDeltaItem_ With
@@ -276,7 +276,7 @@
                                      includeUnchangedForCompare:=includeUnchangedForCompare)
             Else
                 If existsInDst Then
-                    Dim dstItem As LinearMftParser_Module.MftItem_ = dstItems(dstNode.RecordIndex)
+                    Dim dstItem As MftParser_Module.MftItem_ = dstItems(dstNode.RecordIndex)
                     deltas.Add(New TreeDeltaItem_ With
                                {
                                    .Action = If(dstItem.IsDirectory, ETreeDeltaAction.DeleteDir, ETreeDeltaAction.DeleteFile),

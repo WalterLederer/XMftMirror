@@ -4,10 +4,16 @@ Namespace AdbRemote
 
     Friend Module AdbFileCopy_Module
 
+        Private ReadOnly _minWin32FileTimeUtc As Date = DateTime.FromFileTimeUtc(0L)
+
         Friend Sub ItemFileCopyAdb(srcRoot As String, dstRoot As String, item As MftDecode.TreeDeltaItem_, srcIsAdb As Boolean)
             Try
                 If srcIsAdb Then
-                    Dim remoteSrc As String = BuildAdbPosixPath(PublicVars.SrcEp.AdbPosixPath, item.RelativePath)
+                    Dim remoteSrc As String = Nothing
+                    If Not TryGetOriginalSourcePath(item.SrcRecordIndex, remoteSrc) Then
+                        remoteSrc = BuildAdbPosixPath(PublicVars.SrcEp.AdbPosixPath, item.RelativePath)
+                    End If
+
                     Dim dstPath As String = ApplyActions.EnsureExtendedPath(Path.Combine(dstRoot, item.RelativePath))
                     Dim srcLastWriteUtc As New Date(item.LastWriteUtcTicks, DateTimeKind.Utc)
                     Dim srcSize As Long = item.Size
@@ -27,8 +33,12 @@ Namespace AdbRemote
                                                          localDstPath:=dstPath,
                                                          displayPath:=item.RelativePath,
                                                          totalBytes:=srcSize)
-                        File.SetLastWriteTimeUtc(dstPath, srcLastWriteUtc)
+
+                        If srcLastWriteUtc >= _minWin32FileTimeUtc Then
+                            File.SetLastWriteTimeUtc(dstPath, srcLastWriteUtc)
+                        End If
                     End If
+
                 Else
                     Dim srcPath As String = ApplyActions.EnsureExtendedPath(Path.Combine(srcRoot, item.RelativePath))
                     Dim srcInfo As New FileInfo(srcPath)
@@ -52,6 +62,7 @@ Namespace AdbRemote
                         End Try
                     End If
                 End If
+
             Catch ex As Exception
                 ConsoleOutput.WriteErrorException(item.Action, item.RelativePath, ex)
             End Try
@@ -69,19 +80,11 @@ Namespace AdbRemote
             End If
 
             Dim parentDir As String = remotePosixPath.Substring(0, lastSlash)
-            Dim psi As New ProcessStartInfo("adb") With
-                {
-                    .UseShellExecute = False,
-                    .CreateNoWindow = True,
-                    .RedirectStandardOutput = True,
-                    .RedirectStandardError = True
-                }
-            If Not String.IsNullOrEmpty(serial) Then
-                psi.ArgumentList.Add("-s")
-                psi.ArgumentList.Add(serial)
-            End If
-            psi.ArgumentList.Add("shell")
-            psi.ArgumentList.Add($"mkdir -p {QuotePosixSingle(parentDir)}")
+            Dim psi = GetAdbProcessStartInfo(serial)
+            With psi
+                .ArgumentList.Add("shell")
+                .ArgumentList.Add($"mkdir -p {QuotePosixSingle(parentDir)}")
+            End With
 
             Using proc As Process = Process.Start(psi)
                 Dim stderrTask = proc.StandardError.ReadToEndAsync()

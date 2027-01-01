@@ -4,7 +4,7 @@ Imports System.IO.Pipes
 Imports System.Security.AccessControl
 Imports System.Security.Principal
 Imports System.Text
-Imports XMftMirror.MftDecode.LinearMftParser_Module
+Imports XMftMirror.MftDecode.MftParser_Module
 
 Namespace MftRemote
 

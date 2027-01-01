@@ -18,7 +18,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Folder Include="AdbRemote\Local\" />
     <Folder Include="Doc\" />
+    <Folder Include="Resources\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Resources\AdbAliasList.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>

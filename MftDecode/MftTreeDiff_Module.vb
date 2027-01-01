@@ -49,8 +49,8 @@ Namespace MftDecode
         ''' existing target relative path per unchanged multi-link source record.
         ''' </summary>
         Friend Function CompareSubtrees(
-                                        srcItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
-                                        dstItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
+                                        srcItems As Dictionary(Of ULong, MftParser_Module.MftItem_),
+                                        dstItems As Dictionary(Of ULong, MftParser_Module.MftItem_),
                                         srcSub As String,
                                         dstSub As String,
                                         copyReparsePoints As Boolean,
@@ -99,7 +99,7 @@ Namespace MftDecode
         End Function
 
         Private Function ResolveFolderRecordIndex(
-                                                  items As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
+                                                  items As Dictionary(Of ULong, MftParser_Module.MftItem_),
                                                   childrenIndex As Dictionary(Of ULong, List(Of TreeNodeRef_)),
                                                   segments As List(Of String)
                                                   ) As ULong
@@ -136,7 +136,7 @@ Namespace MftDecode
         ''' NTFS root metadata entries ($MFT, $LogFile, System Volume Information, etc.).
         ''' </summary>
         Private Function BuildChildrenIndex(
-                                            items As Dictionary(Of ULong, LinearMftParser_Module.MftItem_)
+                                            items As Dictionary(Of ULong, MftParser_Module.MftItem_)
                                             ) As Dictionary(Of ULong, List(Of TreeNodeRef_))
 
             Dim map As New Dictionary(Of ULong, List(Of TreeNodeRef_))(items.Count \ 8)
@@ -178,7 +178,7 @@ Namespace MftDecode
 
         Friend Sub EmitEntireSubtreeAsNew(
                                           srcDirId As ULong,
-                                          srcItems As Dictionary(Of ULong, LinearMftParser_Module.MftItem_),
+                                          srcItems As Dictionary(Of ULong, MftParser_Module.MftItem_),
                                           srcChildren As Dictionary(Of ULong, List(Of TreeNodeRef_)),
                                           copyReparsePoints As Boolean,
                                           pathSegments As List(Of String),
@@ -199,7 +199,7 @@ Namespace MftDecode
             End If
 
             For Each childNode As TreeNodeRef_ In children
-                Dim childItem As LinearMftParser_Module.MftItem_ = srcItems(childNode.RecordIndex)
+                Dim childItem As MftParser_Module.MftItem_ = srcItems(childNode.RecordIndex)
                 pathSegments.Add(childNode.Name)
                 If childNode.IsReparsePoint Then
                     If copyReparsePoints Then
@@ -222,7 +222,7 @@ Namespace MftDecode
                                            pathSegments,
                                            deltas)
                 Else
-                    If MatchesFileFilters(childNode.Name) Then
+                    If MatchesFileFilters(fileName:=childNode.Name, lastWriteUtcTicks:=childItem.LastWriteUtcTicks) Then
                         deltas.Add(New TreeDeltaItem_ With
                                    {
                                        .Action = ETreeDeltaAction.CopyNew,
@@ -253,18 +253,34 @@ Namespace MftDecode
             Return False
         End Function
 
-        Friend Function MatchesFileFilters(fileName As String) As Boolean
-            With PublicVars
-                If .IncludePatterns IsNot Nothing AndAlso .IncludePatterns.Length > 0 Then
-                    If Not MatchesAnyPattern(fileName, .IncludePatterns) Then
-                        Return False
-                    End If
-                End If
+        Friend Function MatchesFileFilters(
+                                           fileName As String,
+                                           lastWriteUtcTicks As Long
+                                           ) As Boolean
 
-                If MatchesAnyPattern(fileName, .ExcludePatterns) Then
+            If PublicVars.UseIncludeDay1 Then
+                If lastWriteUtcTicks <= 0L Then
                     Return False
                 End If
-            End With
+
+                Dim nowLocal As Date = Date.Now
+                Dim fileLocal As Date = New Date(lastWriteUtcTicks, DateTimeKind.Utc).ToLocalTime()
+                If fileLocal.Year <> nowLocal.Year OrElse
+                       fileLocal.Month <> nowLocal.Month OrElse
+                       fileLocal.Day <> 1 Then
+                    Return False
+                End If
+            End If
+
+            If PublicVars.IncludePatterns IsNot Nothing AndAlso PublicVars.IncludePatterns.Length > 0 Then
+                If Not MatchesAnyPattern(fileName, PublicVars.IncludePatterns) Then
+                    Return False
+                End If
+            End If
+
+            If MatchesAnyPattern(fileName, PublicVars.ExcludePatterns) Then
+                Return False
+            End If
 
             Return True
         End Function

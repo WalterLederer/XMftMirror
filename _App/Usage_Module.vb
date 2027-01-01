@@ -23,11 +23,14 @@ Options:
     /{ .CompareId}    Compare source and destination files without making changes (includes content comparison)
 
     /{ .IncludeId}       Include specified files only (useful for filtering), e.g. /Include ""*.txt,*.jpg""
+    /{ .IncludeDay1Id}   Include only files from day 1 of current month
     /{ .ExcludeId}       Exclude specified files (useful for filtering), e.g. /Exclude ""*.tmp""
-    /{ .LookupSecId}     Exclude if timestamp diff in seconds of existing files in lookup drives is smaller, e.g. /LookupSec 5
+
+    /{ .DiffSecondsId}   Exclude if timestamp diff in seconds of existing files is smaller, e.g. /DiffSeconds 5
     /{ .LookupDrivesId}  Specify drives to lookup for duplicates to skip (e.g., /LookupDrives ""cde"")
     /{ .CreateLinkId}    Create symlink only instead of file copy
-    /{ .DstId}           check for DST (summertime) and fix 1h diffs instead of recopying files
+    /{ .DstId}           Check for DST (summertime) and fix 1h diffs instead of recopying files
+    /{ .AdbPrefixDcimId} Prefix timestamp in local dst DCIM subdirs for adb pull only, e.g. 1664802616515.jpg -> 2022_10_03 15_10_00__1664802616515.jpg
 
     /{ .AgentId} <id>    INTERNAL USE ONLY: Service/agent mode for remote MFT scanning
 

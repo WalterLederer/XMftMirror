@@ -10,7 +10,7 @@ Namespace MftDecode
     ''' chunks, applies Update Sequence Array (USA) fixups, resolves extension records, and
     ''' collects all non-DOS hardlink names per base record.
     ''' </summary>
-    Public Module LinearMftParser_Module
+    Public Module MftParser_Module
 
         Private Const GENERIC_READ As UInteger = &H80000000UI
         Private Const FILE_SHARE_READ As UInteger = &H1UI

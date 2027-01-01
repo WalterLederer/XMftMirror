@@ -1,0 +1,17 @@
+﻿{
+  // Samsung Galaxy S25 Ultra
+  "S25U": "SM_S938B",
+
+  // Samsung Galaxy S25
+  "S25": "SM_S931B",
+
+  // Samsung Galaxy Tab S7+
+  "TabS7": "SM_T970",
+
+  // Samsung Galaxy Tab S11 Ultra
+  "TabS11U": "SM_X930",
+
+  // LDPlayer
+  "EMU": "2210132C"
+}
+

@@ -15,18 +15,40 @@ Friend Module Public_Module
         Public ReadOnly Property Tab1TimingOutput As Integer = 20
 
         ' Command-line options.
-        Public ReadOnly Property VssId As String = "VSS"
-        Public ReadOnly Property DryRunId As String = "DRYRUN"
-        Public ReadOnly Property VerifyId As String = "VERIFY"
-        Public ReadOnly Property AgentId As String = "AGENT"
-        Public ReadOnly Property NoParallelId As String = "NOPARALLEL"
-        Public ReadOnly Property CompareId As String = "COMPARE"
-        Public ReadOnly Property NoMftId As String = "NOMFT"
-        Public ReadOnly Property IncludeId As String = "INCLUDE"
-        Public ReadOnly Property ExcludeId As String = "EXCLUDE"
-        Public ReadOnly Property DstId As String = "DST"
+        Public ReadOnly Property VssId As String = "Vss"
+        Public Property UseVSS As Boolean
 
+        Public ReadOnly Property DryRunId As String = "DryRun"
+        Public Property UseDryRun As Boolean
+
+        Public ReadOnly Property VerifyId As String = "Verify"
+        Public Property UseVerify As Boolean
+
+        Public ReadOnly Property AgentId As String = "Agent"
+
+        Public ReadOnly Property NoParallelId As String = "NoParallel"
+        Public Property UseNoParallel As Boolean
+
+        Public ReadOnly Property CompareId As String = "Compare"
+        Public Property UseCompareContent As Boolean
+
+        Public ReadOnly Property NoMftId As String = "NoMft"
+        Public Property UseNoMft As Boolean
+
+        Public ReadOnly Property IncludeId As String = "Include"
+        Public Property IncludePatterns As String() = Array.Empty(Of String)
+
+        Public ReadOnly Property ExcludeId As String = "Exclude"
+        Public Property ExcludePatterns As String() = Array.Empty(Of String)
+
+        Public ReadOnly Property DstId As String = "Dst"
         Public Property UseDst As Boolean
+
+        Public ReadOnly Property AdbPrefixDcimId As String = "AdbPrefixDcim"
+        Public Property UseAdbPrefixDcim As Boolean
+
+        Public ReadOnly Property IncludeDay1Id As String = "IncludeDay1"
+        Public Property UseIncludeDay1 As Boolean
 
         ' neue files nicht kopieren, wenn auf den lookup drives bereits files existieren, deren timestamp sich um nicht mehr
         ' als der angegebene sekunden wert unterscheidet.
@@ -37,23 +59,15 @@ Friend Module Public_Module
         ' dadurch lassen sich diese unnötigen bilder ausfiltern.
         '
         ' /LookupSec <sec> ...   Exclude if timestamp diff in seconds of existing files in lookup drives is smaller, e.g. /LookupSec 5
-        Public ReadOnly Property LookupSecId As String = "LOOKUPSEC"
-        Public ReadOnly Property LookupDrivesId As String = "LOOKUPDRIVES"
-        Public ReadOnly Property CreateLinkId As String = "CREATELINK"
+        Public ReadOnly Property DiffSecondsId As String = "DiffSeconds"
+        Public Property DiffSeconds As Integer = -1
 
+        Public ReadOnly Property LookupDrivesId As String = "LookupDrives"
+        Public Property LookupDrives As Char() = Array.Empty(Of Char)()
+
+        Public ReadOnly Property CreateLinkId As String = "CreateLink"
         Public Property UseCreateLink As Boolean
 
-        Public Property LookupDrives As Char() = Array.Empty(Of Char)()
-        Public Property IncludePatterns As String() = Array.Empty(Of String)
-        Public Property ExcludePatterns As String() = Array.Empty(Of String)
-        Public Property LookupSec As Integer = -1
-
-        Public Property UseDryRun As Boolean
-        Public Property UseVerify As Boolean
-        Public Property UseVSS As Boolean
-        Public Property UseNoParallel As Boolean
-        Public Property UseCompareContent As Boolean
-        Public Property UseNoMft As Boolean
 
         Public Property SrcEp As MftRemote.MirrorEndpoint_ = Nothing
         Public Property DstEp As MftRemote.MirrorEndpoint_ = Nothing

@@ -7,20 +7,25 @@ Namespace MftDecode
     ''' sequentially (when /noParallel is set) or concurrently with one reserved console
     ''' progress row per request.
     ''' </summary>
-    Public Module MftBatchReader_Module
+    Public Module BatchReader_Module
 
         Private ReadOnly _requests As New List(Of MftReadRequest_)()
         Private ReadOnly _byVolume As New Dictionary(Of String, MftReadRequest_)(StringComparer.OrdinalIgnoreCase)
 
-        Private Function MftReadId() As String
+        Private Function DeviceReadId(
+                                      req As MftReadRequest_
+                                      ) As String
             Dim s = ""
-            If PublicVars.UseNoMft Then
+            If req Is Nothing Then
+            ElseIf PublicVars.UseNoMft Then
+                s &= "WIN32 "
+            ElseIf req.Endpoint.IsAdb Then
+                s &= "ADB "
             Else
-                s &= " MFT"
+                s &= "MFT "
             End If
-            s &= " Read"
 
-            Return s
+            Return $" {s}Read"
         End Function
 
         ''' <summary>
@@ -35,7 +40,7 @@ Namespace MftDecode
 
             Public Property Session As MftRemote.RemoteScanSession_
             Public Property LocalSnapshot As VolumeShadowCopyService.VssSnapshotScope_
-            Public Property Items As Dictionary(Of ULong, LinearMftParser_Module.MftItem_)
+            Public Property Items As Dictionary(Of ULong, MftParser_Module.MftItem_)
             Public ReadOnly Property SwElapsed As New Stopwatch()
 
             Public Sub New(phase As String, ep As MftRemote.MirrorEndpoint_, useVss As Boolean)
@@ -139,7 +144,7 @@ Namespace MftDecode
             Dim onProgress As Action(Of Long, Long) =
                 Sub(doneBytes As Long, totalBytes As Long)
                     ConsoleOutput.UpdateProgressAtRow(
-                        phase:=$"{req.Phase}{MftReadId()}",
+                        phase:=$"{req.Phase}{DeviceReadId(req)}",
                         label:=DisplayRootPath(req),
                         doneBytes,
                         totalBytes,
@@ -216,14 +221,14 @@ Namespace MftDecode
             For Each req As MftReadRequest_ In _requests
                 Dim count = If(req.Items IsNot Nothing, req.Items.Count, 0)
                 ConsoleOutput.WritelnTimeAndCount(
-                                                  phase:=$"{req.Phase}{MftReadId()}",
+                                                  phase:=$"{req.Phase}{DeviceReadId(req)}",
                                                   sw:=req.SwElapsed,
                                                   nr:=count,
                                                   desc:=$"entries | {DisplayRootPath(req)}")
             Next req
 
             Dim desc As String = If(PublicVars.UseNoParallel, "serial tasks", "parallel tasks")
-            ConsoleOutput.WritelnTimeAndCount(phase:=$"All{MftReadId()}", sw:=swAll, nr:=_requests.Count, desc:=desc)
+            ConsoleOutput.WritelnTimeAndCount(phase:=$"All{DeviceReadId(Nothing)}", sw:=swAll, nr:=_requests.Count, desc:=desc)
         End Sub
 
     End Module
